@@ -52,8 +52,10 @@ class Asset:
 
         The method first attempts to load cached data. If no valid or
         fresh cache is available, data is downloaded using yfinance.
-        Exchange-local dates are preserved; timezone information is dropped
-        and dates are normalized to midnight.
+        When a refresh fails but stale cached data exists, the stale
+        cache is returned as a fallback. Exchange-local dates are
+        preserved; timezone information is dropped and dates are
+        normalized to midnight.
 
         Returns
         -------
@@ -70,8 +72,22 @@ class Asset:
 
         # Fetch fresh data
         print(f"Downloading data for {self.ticker}")
-        hist = yf.Ticker(self.ticker).history(period="max")
+        try:
+            hist = yf.Ticker(self.ticker).history(period="max")
+        except Exception as exc:
+            print(f"Failed to download data for {self.ticker}: {exc}")
+            if cached is not None:
+                print(f"Using stale cached data for {self.ticker}")
+                self.df = cached
+                return self.df
+            return None
+
         if hist.empty:
+            print(f"No usable data for {self.ticker}")
+            if cached is not None:
+                print(f"Using stale cached data for {self.ticker}")
+                self.df = cached
+                return self.df
             return None
 
         # Prefer Adjusted Close
@@ -81,6 +97,10 @@ class Asset:
             df = hist[["Close"]].rename(columns={"Close": "AdjClose"})
         else:
             print(f"No usable price column for {self.ticker}")
+            if cached is not None:
+                print(f"Using stale cached data for {self.ticker}")
+                self.df = cached
+                return self.df
             return None
 
         idx = pd.to_datetime(hist.index)

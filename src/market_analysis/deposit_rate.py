@@ -53,7 +53,8 @@ class DepositRateSeries:
 
         The method first attempts to load cached data. If no valid or
         fresh cache is available, data is downloaded from the ECB Data
-        Portal.
+        Portal. When a refresh fails but stale cached data exists, the
+        stale cache is returned as a fallback.
 
         Returns
         -------
@@ -80,16 +81,28 @@ class DepositRateSeries:
             response.raise_for_status()
         except requests.RequestException as exc:
             print(f"Failed to download data for {self.label}: {exc}")
+            if cached is not None:
+                print(f"Using stale cached data for {self.label}")
+                self.df = cached
+                return self.df
             return None
 
         try:
             data = pd.read_csv(StringIO(response.text))
         except Exception as exc:
             print(f"No usable data for {self.label}: {exc}")
+            if cached is not None:
+                print(f"Using stale cached data for {self.label}")
+                self.df = cached
+                return self.df
             return None
 
         if data.empty or "TIME_PERIOD" not in data.columns:
             print(f"No usable data for {self.label}")
+            if cached is not None:
+                print(f"Using stale cached data for {self.label}")
+                self.df = cached
+                return self.df
             return None
 
         data["TIME_PERIOD"] = pd.to_datetime(
@@ -98,6 +111,10 @@ class DepositRateSeries:
         data = data.dropna(subset=["TIME_PERIOD"])
         if data.empty:
             print(f"No usable data for {self.label}")
+            if cached is not None:
+                print(f"Using stale cached data for {self.label}")
+                self.df = cached
+                return self.df
             return None
 
         self.df = data

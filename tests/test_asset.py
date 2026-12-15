@@ -214,6 +214,53 @@ class TestFetch:
         asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
         assert asset.fetch() is None
 
+    def test_fetch_falls_back_to_stale_cache_on_download_error(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        mock_cache_manager: MagicMock,
+        sample_prices: pd.DataFrame,
+    ) -> None:
+        mock_cache_manager.load.return_value = sample_prices
+        mock_cache_manager.is_fresh.return_value = False
+
+        mock_ticker = Mock()
+        mock_ticker.history.side_effect = RuntimeError("network down")
+
+        monkeypatch.setattr(
+            "market_analysis.asset.yf.Ticker",
+            lambda ticker: mock_ticker,
+        )
+
+        asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
+        df = asset.fetch()
+
+        assert df is sample_prices
+        assert asset.df is sample_prices
+        mock_cache_manager.save.assert_not_called()
+
+    def test_fetch_falls_back_to_stale_cache_on_empty_download(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        mock_cache_manager: MagicMock,
+        sample_prices: pd.DataFrame,
+    ) -> None:
+        mock_cache_manager.load.return_value = sample_prices
+        mock_cache_manager.is_fresh.return_value = False
+
+        mock_ticker = Mock()
+        mock_ticker.history.return_value = pd.DataFrame()
+
+        monkeypatch.setattr(
+            "market_analysis.asset.yf.Ticker",
+            lambda ticker: mock_ticker,
+        )
+
+        asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
+        df = asset.fetch()
+
+        assert df is sample_prices
+        mock_cache_manager.save.assert_not_called()
+
     def test_fetch_no_price_columns(
         self, monkeypatch: pytest.MonkeyPatch, mock_cache_manager: MagicMock
     ) -> None:

@@ -322,7 +322,7 @@ def test_load_deposit_rate_series_returns_none_when_unavailable() -> None:
 
 
 def test_deposit_rate_series_fetch_returns_none_on_request_error() -> None:
-    """Request failures are handled and return None."""
+    """Request failures are handled and return None when no cache exists."""
     import requests
 
     cache_manager = MagicMock()
@@ -445,10 +445,8 @@ def test_deposit_rate_series_fetch_returns_none_when_all_time_periods_invalid() 
     cache_manager.save.assert_not_called()
 
 
-def test_deposit_rate_series_fetch_returns_none_when_stale_cache_refetch_fails() -> (
-    None
-):
-    """A stale cache is not overwritten when refetch fails."""
+def test_deposit_rate_series_fetch_falls_back_to_stale_cache_on_request_error() -> None:
+    """A stale cache is used when a refetch fails."""
     import requests
 
     stale_df = MagicMock()
@@ -467,6 +465,6 @@ def test_deposit_rate_series_fetch_returns_none_when_stale_cache_refetch_fails()
     ):
         result = series.fetch()
 
-    assert result is None
-    assert series.df is None
+    assert result is stale_df
+    assert series.df is stale_df
     cache_manager.save.assert_not_called()
