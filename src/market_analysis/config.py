@@ -35,3 +35,5 @@ DEPOSIT_RATE_URL = (
     "https://data-api.ecb.europa.eu/service/data/FM/" "D.U2.EUR.4F.KR.DFR.LEV"
 )
 REQUEST_TIMEOUT = 30.0
+ECB_CACHE_NAME = "ecb_deposit_facility_rate"
+ECB_CACHE_MAX_AGE_DAYS = 1
