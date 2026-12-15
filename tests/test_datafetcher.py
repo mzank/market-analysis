@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from market_analysis.datafetcher import DataFetcher, fetch_deposit_rate_data
+from market_analysis.deposit_rate import DepositRateSeries
 
 
 @pytest.fixture
@@ -162,13 +163,14 @@ def test_fetch_deposit_rate_data_downloads_and_caches() -> None:
     cache_manager.is_file_fresh.return_value = False
 
     with patch(
-        "market_analysis.datafetcher.requests.get", return_value=response
+        "market_analysis.deposit_rate.requests.get", return_value=response
     ) as mock_get:
         result = fetch_deposit_rate_data(
             url="https://example.test/ecb",
             cache_manager=cache_manager,
         )
 
+    assert result is not None
     mock_get.assert_called_once()
     cache_manager.load.assert_called_once()
     cache_manager.save.assert_called_once()
@@ -188,7 +190,7 @@ def test_fetch_deposit_rate_data_uses_fresh_cache() -> None:
     cache_manager.load.return_value = cached_df
     cache_manager.is_file_fresh.return_value = True
 
-    with patch("market_analysis.datafetcher.requests.get") as mock_get:
+    with patch("market_analysis.deposit_rate.requests.get") as mock_get:
         result = fetch_deposit_rate_data(
             url="https://example.test/ecb",
             cache_manager=cache_manager,
@@ -215,13 +217,14 @@ def test_fetch_deposit_rate_data_refetches_stale_cache() -> None:
     cache_manager.is_file_fresh.return_value = False
 
     with patch(
-        "market_analysis.datafetcher.requests.get", return_value=response
+        "market_analysis.deposit_rate.requests.get", return_value=response
     ) as mock_get:
         result = fetch_deposit_rate_data(
             url="https://example.test/ecb",
             cache_manager=cache_manager,
         )
 
+    assert result is not None
     mock_get.assert_called_once()
     cache_manager.save.assert_called_once()
     assert list(result["OBS_VALUE"]) == [4.25]
@@ -237,7 +240,7 @@ def test_fetch_deposit_rate_data_uses_url_specific_cache_key() -> None:
     response.text = "TIME_PERIOD,OBS_VALUE\n2024-01-01,4.0\n"
     response.raise_for_status = MagicMock()
 
-    with patch("market_analysis.datafetcher.requests.get", return_value=response):
+    with patch("market_analysis.deposit_rate.requests.get", return_value=response):
         fetch_deposit_rate_data(
             url="https://example.test/a", cache_manager=cache_manager
         )
@@ -251,46 +254,39 @@ def test_fetch_deposit_rate_data_uses_url_specific_cache_key() -> None:
     assert all(key.startswith("ecb_deposit_facility_rate_") for key in keys)
 
 
-def test_fetch_deposit_rate_data_defaults_to_cache_manager() -> None:
-    """ECB fetch always uses caching, creating a default cache manager."""
-    csv_data = "TIME_PERIOD,OBS_VALUE\n2024-01-01,4.0\n"
-    response = MagicMock()
-    response.text = csv_data
-    response.raise_for_status = MagicMock()
-
-    cache_manager = MagicMock()
-    cache_manager.load.return_value = None
-    cache_manager.is_file_fresh.return_value = False
-
-    with (
-        patch("market_analysis.datafetcher.requests.get", return_value=response),
-        patch(
-            "market_analysis.datafetcher.CacheManager", return_value=cache_manager
-        ) as MockCacheManager,
-    ):
-        result = fetch_deposit_rate_data(url="https://example.test/ecb")
-
-    MockCacheManager.assert_called_once_with()
-    cache_manager.load.assert_called_once()
-    cache_manager.save.assert_called_once()
-    assert list(result["OBS_VALUE"]) == [4.0]
-
-
-def test_load_deposit_rate_data_uses_fetcher_cache() -> None:
-    """DataFetcher convenience method delegates to cached ECB fetch."""
+def test_get_deposit_rate_series_uses_fetcher_cache_manager() -> None:
+    """DataFetcher creates deposit rate series with its cache manager."""
     with (
         patch("market_analysis.datafetcher.Asset"),
         patch("market_analysis.datafetcher.CacheManager") as MockCacheManager,
-        patch("market_analysis.datafetcher.fetch_deposit_rate_data") as mock_fetch,
     ):
         cache_manager = MockCacheManager.return_value
-        mock_fetch.return_value = "df"
+        fetcher = DataFetcher({"AAA": {"label": "Asset A"}})
+
+        series = fetcher.get_deposit_rate_series(url="https://example.test/ecb")
+
+    assert isinstance(series, DepositRateSeries)
+    assert series.cache_manager is cache_manager
+    assert series.url == "https://example.test/ecb"
+
+
+def test_load_deposit_rate_data_uses_fetcher_cache() -> None:
+    """DataFetcher convenience method delegates to deposit rate series fetch."""
+    with (
+        patch("market_analysis.datafetcher.Asset"),
+        patch("market_analysis.datafetcher.CacheManager") as MockCacheManager,
+        patch("market_analysis.datafetcher.DepositRateSeries") as MockSeries,
+    ):
+        cache_manager = MockCacheManager.return_value
+        series = MockSeries.return_value
+        series.fetch.return_value = "df"
 
         fetcher = DataFetcher({"AAA": {"label": "Asset A"}})
         result = fetcher.load_deposit_rate_data(url="https://example.test/ecb")
 
     assert result == "df"
-    mock_fetch.assert_called_once_with(
+    MockSeries.assert_called_once_with(
         url="https://example.test/ecb",
         cache_manager=cache_manager,
     )
+    series.fetch.assert_called_once_with()

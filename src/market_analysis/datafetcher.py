@@ -3,25 +3,17 @@ Concurrent asset loading and ECB rate download utilities.
 
 This module defines the DataFetcher class, which creates Asset
 instances and downloads their data in parallel using threads.
-It also provides helpers for downloading ECB reference rate data.
+It also provides helpers for loading ECB reference rate data.
 """
 
 from concurrent.futures import ThreadPoolExecutor
-from hashlib import sha256
-from io import StringIO
 
 import pandas as pd
-import requests
 
 from .asset import Asset
 from .cachemanager import CacheManager
-from .config import (
-    CACHE_MAX_AGE,
-    DEPOSIT_RATE_URL,
-    ECB_CACHE_NAME,
-    MAX_WORKERS,
-    REQUEST_TIMEOUT,
-)
+from .config import DEPOSIT_RATE_URL, MAX_WORKERS
+from .deposit_rate import DepositRateSeries
 
 
 class DataFetcher:
@@ -92,7 +84,14 @@ class DataFetcher:
 
         return results
 
-    def load_deposit_rate_data(self, url: str = DEPOSIT_RATE_URL) -> pd.DataFrame:
+    def get_deposit_rate_series(self, url: str = DEPOSIT_RATE_URL) -> DepositRateSeries:
+        """Create a deposit rate series using this fetcher's cache manager."""
+
+        return DepositRateSeries(url=url, cache_manager=self.cache_manager)
+
+    def load_deposit_rate_data(
+        self, url: str = DEPOSIT_RATE_URL
+    ) -> pd.DataFrame | None:
         """Load the ECB deposit facility rate series using this fetcher's cache.
 
         Parameters
@@ -102,57 +101,31 @@ class DataFetcher:
 
         Returns
         -------
-        pd.DataFrame
+        pd.DataFrame | None
             CSV data with ``TIME_PERIOD`` parsed as datetime.
         """
 
-        return fetch_deposit_rate_data(url=url, cache_manager=self.cache_manager)
-
-
-def _ecb_cache_key(url: str) -> str:
-    """Return a stable cache key for an ECB deposit rate series URL."""
-    url_hash = sha256(url.encode("utf-8")).hexdigest()[:12]
-    return f"{ECB_CACHE_NAME}_{url_hash}"
+        return self.get_deposit_rate_series(url=url).fetch()
 
 
 def fetch_deposit_rate_data(
     url: str = DEPOSIT_RATE_URL,
-    cache_manager: CacheManager | None = None,
-) -> pd.DataFrame:
-    """Load the ECB deposit facility rate series, using a local cache.
+    *,
+    cache_manager: CacheManager,
+) -> pd.DataFrame | None:
+    """Load the ECB deposit facility rate series using an explicit cache manager.
 
     Parameters
     ----------
     url : str, default DEPOSIT_RATE_URL
         ECB Data Portal series URL.
-    cache_manager : CacheManager | None, optional
+    cache_manager : CacheManager
         Cache manager used to store and reuse the downloaded series.
-        When omitted, a default cache manager is created.
 
     Returns
     -------
-    pd.DataFrame
+    pd.DataFrame | None
         CSV data with ``TIME_PERIOD`` parsed as datetime.
     """
-    if cache_manager is None:
-        cache_manager = CacheManager()
 
-    cache_key = _ecb_cache_key(url)
-    cached = cache_manager.load(cache_key)
-    if cached is not None and cache_manager.is_file_fresh(
-        cache_key, max_age_days=CACHE_MAX_AGE
-    ):
-        return cached
-
-    response = requests.get(
-        url,
-        params={"format": "csvdata"},
-        timeout=REQUEST_TIMEOUT,
-    )
-    response.raise_for_status()
-
-    data = pd.read_csv(StringIO(response.text))
-    data["TIME_PERIOD"] = pd.to_datetime(data["TIME_PERIOD"])
-    cache_manager.save(data, cache_key)
-
-    return data
+    return DepositRateSeries(url=url, cache_manager=cache_manager).fetch()
