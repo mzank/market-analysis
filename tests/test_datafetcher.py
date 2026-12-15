@@ -167,7 +167,6 @@ def test_fetch_deposit_rate_data_downloads_and_caches() -> None:
         result = fetch_deposit_rate_data(
             url="https://example.test/ecb",
             cache_manager=cache_manager,
-            max_age_days=1,
         )
 
     mock_get.assert_called_once()
@@ -193,7 +192,6 @@ def test_fetch_deposit_rate_data_uses_fresh_cache() -> None:
         result = fetch_deposit_rate_data(
             url="https://example.test/ecb",
             cache_manager=cache_manager,
-            max_age_days=3,
         )
 
     assert result is cached_df
@@ -201,7 +199,7 @@ def test_fetch_deposit_rate_data_uses_fresh_cache() -> None:
     cache_manager.save.assert_not_called()
     cache_manager.is_file_fresh.assert_called_once()
     _, kwargs = cache_manager.is_file_fresh.call_args
-    assert kwargs["max_age_days"] == 3
+    assert kwargs["max_age_days"] == 1
 
 
 def test_fetch_deposit_rate_data_refetches_stale_cache() -> None:
@@ -253,6 +251,31 @@ def test_fetch_deposit_rate_data_uses_url_specific_cache_key() -> None:
     assert all(key.startswith("ecb_deposit_facility_rate_") for key in keys)
 
 
+def test_fetch_deposit_rate_data_defaults_to_cache_manager() -> None:
+    """ECB fetch always uses caching, creating a default cache manager."""
+    csv_data = "TIME_PERIOD,OBS_VALUE\n2024-01-01,4.0\n"
+    response = MagicMock()
+    response.text = csv_data
+    response.raise_for_status = MagicMock()
+
+    cache_manager = MagicMock()
+    cache_manager.load.return_value = None
+    cache_manager.is_file_fresh.return_value = False
+
+    with (
+        patch("market_analysis.datafetcher.requests.get", return_value=response),
+        patch(
+            "market_analysis.datafetcher.CacheManager", return_value=cache_manager
+        ) as MockCacheManager,
+    ):
+        result = fetch_deposit_rate_data(url="https://example.test/ecb")
+
+    MockCacheManager.assert_called_once_with()
+    cache_manager.load.assert_called_once()
+    cache_manager.save.assert_called_once()
+    assert list(result["OBS_VALUE"]) == [4.0]
+
+
 def test_load_deposit_rate_data_uses_fetcher_cache() -> None:
     """DataFetcher convenience method delegates to cached ECB fetch."""
     with (
@@ -264,13 +287,10 @@ def test_load_deposit_rate_data_uses_fetcher_cache() -> None:
         mock_fetch.return_value = "df"
 
         fetcher = DataFetcher({"AAA": {"label": "Asset A"}})
-        result = fetcher.load_deposit_rate_data(
-            url="https://example.test/ecb", max_age_days=2
-        )
+        result = fetcher.load_deposit_rate_data(url="https://example.test/ecb")
 
     assert result == "df"
     mock_fetch.assert_called_once_with(
         url="https://example.test/ecb",
         cache_manager=cache_manager,
-        max_age_days=2,
     )
