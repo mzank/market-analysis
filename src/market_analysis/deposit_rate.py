@@ -108,19 +108,17 @@ class DepositRateSeries:
                 return self.df
             return None
 
+        parse_error: Exception | None = None
         try:
             data = pd.read_csv(StringIO(response.text))
         except Exception as exc:
-            print(f"No usable data for {self.label}: {exc}")
-            if cached is not None:
-                print(f"Using stale cached data for {self.label}")
-                self.df = cached
-                return self.df
-            return None
+            parse_error = exc
+            data = pd.DataFrame()
 
         data = _normalize_rate_data(data)
         if data.empty:
-            print(f"No usable data for {self.label}")
+            detail = f": {parse_error}" if parse_error is not None else ""
+            print(f"No usable data for {self.label}{detail}")
             if cached is not None:
                 print(f"Using stale cached data for {self.label}")
                 self.df = cached
