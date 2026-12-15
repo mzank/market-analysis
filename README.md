@@ -68,11 +68,11 @@ The caching behavior is controlled by constants in `src/market_analysis/config.p
 
 ECB deposit-rate settings:
 
-| Setting            | Default                         | Description                          |
-| ------------------ | ------------------------------- | ------------------------------------ |
-| `DEPOSIT_RATE_URL` | ECB Data Portal `DFR` series    | ECB deposit facility rate series URL |
-| `REQUEST_TIMEOUT`  | `30.0`                          | HTTP timeout in seconds              |
-| `ECB_CACHE_NAME`   | `"ecb_deposit_facility_rate"`   | Cache key base for ECB data          |
+| Setting            | Default                                           | Description                          |
+| ------------------ | ------------------------------------------------- | ------------------------------------ |
+| `DEPOSIT_RATE_URL` | ECB Data Portal `FM.D.U2.EUR.4F.KR.DFR.LEV`      | ECB deposit facility rate series URL |
+| `REQUEST_TIMEOUT`  | `30.0`                                            | HTTP timeout in seconds              |
+| `ECB_CACHE_NAME`   | `"ecb_deposit_facility_rate"`                     | Cache key base for ECB data          |
 
 *Note:* `MAX_WORKERS` controls the maximum number of concurrent threads when fetching data from Yahoo Finance, improving speed for multiple assets.
 
@@ -275,6 +275,8 @@ market-analysis/
 │       └── tests.yml
 │
 ├── docs/
+│   ├── apidocs/
+│   │   └── index.rst
 │   ├── conf.py
 │   ├── functionality.md
 │   └── index.md
@@ -300,6 +302,7 @@ market-analysis/
 │   ├── test_cachemanager.py
 │   ├── test_cli.py
 │   ├── test_datafetcher.py
+│   ├── test_deposit_rate.py
 │   ├── test_utils.py
 │   └── test_version.py
 │
