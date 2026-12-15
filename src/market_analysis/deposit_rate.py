@@ -92,7 +92,9 @@ class DepositRateSeries:
             print(f"No usable data for {self.label}")
             return None
 
-        data["TIME_PERIOD"] = pd.to_datetime(data["TIME_PERIOD"], errors="coerce")
+        data["TIME_PERIOD"] = pd.to_datetime(
+            data["TIME_PERIOD"], errors="coerce", format="mixed"
+        )
         data = data.dropna(subset=["TIME_PERIOD"])
         if data.empty:
             print(f"No usable data for {self.label}")
@@ -183,7 +185,9 @@ def calculate_daily_interest(
     rates = (
         data[["TIME_PERIOD", "OBS_VALUE"]]
         .assign(
-            TIME_PERIOD=lambda d: pd.to_datetime(d["TIME_PERIOD"]),
+            TIME_PERIOD=lambda d: pd.to_datetime(
+                d["TIME_PERIOD"], errors="coerce", format="mixed"
+            ),
             OBS_VALUE=lambda d: pd.to_numeric(d["OBS_VALUE"], errors="coerce"),
         )
         .dropna(subset=["TIME_PERIOD", "OBS_VALUE"])
@@ -207,10 +211,9 @@ def calculate_daily_interest(
         rates.reindex(rates.index.union(daily_index))
         .sort_index()
         .ffill()
+        .bfill()
         .reindex(daily_index)
     )
-    # If the period starts before the first observation, use the first rate.
-    daily_rates = daily_rates.bfill()
 
     # Accrue interest daily without compounding. On the first of each month,
     # credit the prior month's interest to the balance and deduct tax on it.
