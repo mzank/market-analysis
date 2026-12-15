@@ -8,8 +8,6 @@ It also provides helpers for loading ECB reference rate data.
 
 from concurrent.futures import ThreadPoolExecutor
 
-import pandas as pd
-
 from .asset import Asset
 from .cachemanager import CacheManager
 from .config import DEPOSIT_RATE_URL, MAX_WORKERS
@@ -87,11 +85,15 @@ class DataFetcher:
     def get_deposit_rate_series(self, url: str = DEPOSIT_RATE_URL) -> DepositRateSeries:
         """Create a deposit rate series using this fetcher's cache manager."""
 
-        return DepositRateSeries(url=url, cache_manager=self.cache_manager)
+        return DepositRateSeries(
+            url=url,
+            label="ECB deposit facility rate",
+            cache_manager=self.cache_manager,
+        )
 
-    def load_deposit_rate_data(
+    def load_deposit_rate_series(
         self, url: str = DEPOSIT_RATE_URL
-    ) -> pd.DataFrame | None:
+    ) -> DepositRateSeries | None:
         """Load the ECB deposit facility rate series using this fetcher's cache.
 
         Parameters
@@ -101,31 +103,11 @@ class DataFetcher:
 
         Returns
         -------
-        pd.DataFrame | None
-            CSV data with ``TIME_PERIOD`` parsed as datetime.
+        DepositRateSeries | None
+            Deposit rate series with loaded data, or None if unavailable.
         """
 
-        return self.get_deposit_rate_series(url=url).fetch()
-
-
-def fetch_deposit_rate_data(
-    url: str = DEPOSIT_RATE_URL,
-    *,
-    cache_manager: CacheManager,
-) -> pd.DataFrame | None:
-    """Load the ECB deposit facility rate series using an explicit cache manager.
-
-    Parameters
-    ----------
-    url : str, default DEPOSIT_RATE_URL
-        ECB Data Portal series URL.
-    cache_manager : CacheManager
-        Cache manager used to store and reuse the downloaded series.
-
-    Returns
-    -------
-    pd.DataFrame | None
-        CSV data with ``TIME_PERIOD`` parsed as datetime.
-    """
-
-    return DepositRateSeries(url=url, cache_manager=cache_manager).fetch()
+        series = self.get_deposit_rate_series(url=url)
+        if series.fetch() is None:
+            return None
+        return series

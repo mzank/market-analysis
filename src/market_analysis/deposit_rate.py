@@ -12,7 +12,7 @@ import pandas as pd
 import requests
 
 from .cachemanager import CacheManager
-from .config import CACHE_MAX_AGE, DEPOSIT_RATE_URL, ECB_CACHE_NAME, REQUEST_TIMEOUT
+from .config import CACHE_MAX_AGE, ECB_CACHE_NAME, REQUEST_TIMEOUT
 
 
 def _ecb_cache_key(url: str) -> str:
@@ -26,19 +26,19 @@ class DepositRateSeries:
 
     def __init__(
         self,
-        url: str = DEPOSIT_RATE_URL,
-        label: str = "ECB deposit facility rate",
-        cache_manager: CacheManager | None = None,
+        url: str,
+        label: str,
+        cache_manager: CacheManager,
     ) -> None:
         """Initialize a DepositRateSeries instance.
 
         Parameters
         ----------
-        url : str, default DEPOSIT_RATE_URL
+        url : str
             ECB Data Portal series URL.
-        label : str, default "ECB deposit facility rate"
+        label : str
             Human-readable name for the series.
-        cache_manager : CacheManager | None, optional
+        cache_manager : CacheManager
             Instance responsible for loading and saving cached data.
         """
 
@@ -60,11 +60,6 @@ class DepositRateSeries:
             DataFrame containing the ECB CSV data with ``TIME_PERIOD``
             parsed as datetime. Returns None if no data is available.
         """
-
-        if self.cache_manager is None:
-            raise TypeError(
-                "No cache manager available. Pass cache_manager to fetch()."
-            )
 
         cache_key = _ecb_cache_key(self.url)
         cached = self.cache_manager.load(cache_key)
