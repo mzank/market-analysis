@@ -10,6 +10,7 @@ dependencies are mocked to avoid network access and filesystem I/O.
 import sys
 from unittest.mock import MagicMock
 
+import pandas as pd
 import pytest
 
 from market_analysis import cli
@@ -145,3 +146,91 @@ def test_cli_requires_tickers(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(SystemExit):
         cli.main()
+
+
+def _interest_result_df() -> pd.DataFrame:
+
+    index = pd.to_datetime(
+        [
+            "2024-01-01",
+            "2024-01-15",
+            "2024-02-01",
+            "2024-07-01",
+            "2024-07-10",
+        ]
+    )
+    return pd.DataFrame(
+        {
+            "rate": [4.0, 4.0, 3.5, 3.0, 3.0],
+            "daily_interest": [0.1] * 5,
+            "tax": [0.0, 0.0, 1.0, 2.0, 0.0],
+            "withdrawal": [0.0] * 5,
+            "balance": [1000.0, 1001.5, 1100.0, 1200.0, 1201.0],
+            "cumulative_interest": [1.0, 2.0, 10.0, 20.0, 21.0],
+            "cumulative_tax": [0.0, 0.0, 2.5, 5.0, 5.0],
+            "cumulative_withdrawals": [0.0, 0.0, 100.0, 200.0, 200.0],
+            "net_interest": [1.0, 2.0, 7.5, 15.0, 16.0],
+        },
+        index=index,
+    )
+
+
+def test_print_month_starts_prints_first_day_rows(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Only first-of-month rows are printed in the month-start report."""
+    cli.print_month_starts(_interest_result_df())
+
+    out = capsys.readouterr().out
+    assert "State on the first day of each month" in out
+    assert "01.01.2024" in out
+    assert "01.02.2024" in out
+    assert "01.07.2024" in out
+    assert "15.01.2024" not in out
+    assert "10.07.2024" not in out
+    assert "1,100.00" in out
+
+
+def test_print_month_starts_handles_empty(capsys: pytest.CaptureFixture[str]) -> None:
+    """Empty month-start input prints a friendly message."""
+
+    cli.print_month_starts(pd.DataFrame())
+
+    out = capsys.readouterr().out
+    assert "No data in the period." in out
+
+
+def test_print_month_starts_handles_no_month_start_rows(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Periods without a month-start day print a specific message."""
+    df = _interest_result_df().loc[["2024-01-15", "2024-07-10"]]
+    cli.print_month_starts(df)
+
+    out = capsys.readouterr().out
+    assert "No first days of a month in the period." in out
+
+
+def test_print_period_summary_prints_start_jan_jul_end_without_duplicates(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Summary includes start/end and Jan/Jul boundaries without duplicates."""
+    cli.print_period_summary(_interest_result_df())
+
+    out = capsys.readouterr().out
+    assert "State at start/end and on 1 January / 1 July" in out
+    # Start is also Jan 1, so it must not be duplicated.
+    assert out.count("01.01.2024") == 1
+    assert out.count("01.07.2024") == 1
+    assert "10.07.2024" in out
+    assert "15.01.2024" not in out
+    assert "01.02.2024" not in out
+
+
+def test_print_period_summary_handles_empty(capsys: pytest.CaptureFixture[str]) -> None:
+    """Empty summary input prints a friendly message."""
+
+    cli.print_period_summary(pd.DataFrame())
+
+    out = capsys.readouterr().out
+    assert "No data in the period." in out

@@ -319,3 +319,154 @@ def test_load_deposit_rate_series_returns_none_when_unavailable() -> None:
         result = fetcher.load_deposit_rate_series(url="https://example.test/ecb")
 
     assert result is None
+
+
+def test_deposit_rate_series_fetch_returns_none_on_request_error() -> None:
+    """Request failures are handled and return None."""
+    import requests
+
+    cache_manager = MagicMock()
+    cache_manager.load.return_value = None
+    cache_manager.is_file_fresh.return_value = False
+    series = DepositRateSeries(
+        url="https://example.test/ecb",
+        label="ECB deposit facility rate",
+        cache_manager=cache_manager,
+    )
+
+    with patch(
+        "market_analysis.deposit_rate.requests.get",
+        side_effect=requests.RequestException("network down"),
+    ):
+        result = series.fetch()
+
+    assert result is None
+    assert series.df is None
+    cache_manager.save.assert_not_called()
+
+
+def test_deposit_rate_series_fetch_returns_none_on_http_status_error() -> None:
+    """HTTP status errors are handled and return None."""
+    import requests
+
+    response = MagicMock()
+    response.raise_for_status.side_effect = requests.HTTPError("500")
+    cache_manager = MagicMock()
+    cache_manager.load.return_value = None
+    cache_manager.is_file_fresh.return_value = False
+    series = DepositRateSeries(
+        url="https://example.test/ecb",
+        label="ECB deposit facility rate",
+        cache_manager=cache_manager,
+    )
+
+    with patch("market_analysis.deposit_rate.requests.get", return_value=response):
+        result = series.fetch()
+
+    assert result is None
+    cache_manager.save.assert_not_called()
+
+
+def test_deposit_rate_series_fetch_returns_none_on_csv_parse_error() -> None:
+    """CSV parse failures are handled and return None."""
+    response = MagicMock()
+    response.text = "not,csv"
+    response.raise_for_status = MagicMock()
+    cache_manager = MagicMock()
+    cache_manager.load.return_value = None
+    cache_manager.is_file_fresh.return_value = False
+    series = DepositRateSeries(
+        url="https://example.test/ecb",
+        label="ECB deposit facility rate",
+        cache_manager=cache_manager,
+    )
+
+    with (
+        patch("market_analysis.deposit_rate.requests.get", return_value=response),
+        patch(
+            "market_analysis.deposit_rate.pd.read_csv", side_effect=ValueError("bad")
+        ),
+    ):
+        result = series.fetch()
+
+    assert result is None
+    cache_manager.save.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "csv_data",
+    [
+        "",
+        "OBS_VALUE\n4.0\n",
+        "TIME_PERIOD,OBS_VALUE\n",
+    ],
+)
+def test_deposit_rate_series_fetch_returns_none_for_empty_or_missing_time_period(
+    csv_data: str,
+) -> None:
+    """Empty payloads or missing TIME_PERIOD column return None."""
+    response = MagicMock()
+    response.text = csv_data
+    response.raise_for_status = MagicMock()
+    cache_manager = MagicMock()
+    cache_manager.load.return_value = None
+    cache_manager.is_file_fresh.return_value = False
+    series = DepositRateSeries(
+        url="https://example.test/ecb",
+        label="ECB deposit facility rate",
+        cache_manager=cache_manager,
+    )
+
+    with patch("market_analysis.deposit_rate.requests.get", return_value=response):
+        result = series.fetch()
+
+    assert result is None
+    cache_manager.save.assert_not_called()
+
+
+def test_deposit_rate_series_fetch_returns_none_when_all_time_periods_invalid() -> None:
+    """Rows with invalid TIME_PERIOD values are discarded, returning None."""
+    response = MagicMock()
+    response.text = "TIME_PERIOD,OBS_VALUE\nnot-a-date,4.0\nalso-bad,3.0\n"
+    response.raise_for_status = MagicMock()
+    cache_manager = MagicMock()
+    cache_manager.load.return_value = None
+    cache_manager.is_file_fresh.return_value = False
+    series = DepositRateSeries(
+        url="https://example.test/ecb",
+        label="ECB deposit facility rate",
+        cache_manager=cache_manager,
+    )
+
+    with patch("market_analysis.deposit_rate.requests.get", return_value=response):
+        result = series.fetch()
+
+    assert result is None
+    cache_manager.save.assert_not_called()
+
+
+def test_deposit_rate_series_fetch_returns_none_when_stale_cache_refetch_fails() -> (
+    None
+):
+    """A stale cache is not overwritten when refetch fails."""
+    import requests
+
+    stale_df = MagicMock()
+    cache_manager = MagicMock()
+    cache_manager.load.return_value = stale_df
+    cache_manager.is_file_fresh.return_value = False
+    series = DepositRateSeries(
+        url="https://example.test/ecb",
+        label="ECB deposit facility rate",
+        cache_manager=cache_manager,
+    )
+
+    with patch(
+        "market_analysis.deposit_rate.requests.get",
+        side_effect=requests.RequestException("timeout"),
+    ):
+        result = series.fetch()
+
+    assert result is None
+    assert series.df is None
+    cache_manager.save.assert_not_called()
