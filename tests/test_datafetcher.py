@@ -182,6 +182,7 @@ def test_deposit_rate_series_fetch_downloads_and_caches() -> None:
     assert list(saved_df["OBS_VALUE"]) == [4.0, 3.75]
     assert str(saved_df["TIME_PERIOD"].dtype).startswith("datetime64")
     assert list(result["OBS_VALUE"]) == [4.0, 3.75]
+    assert result["TIME_PERIOD"].is_monotonic_increasing
     assert series.df is result
 
 
@@ -263,6 +264,44 @@ def test_deposit_rate_series_uses_url_specific_cache_key() -> None:
     assert len(keys) == 2
     assert keys[0] != keys[1]
     assert all(key.startswith("ecb_deposit_facility_rate_") for key in keys)
+
+
+def test_deposit_rate_series_fetch_normalizes_rows_before_caching() -> None:
+    """Fetched ECB rows are normalized before being cached/returned."""
+    csv_data = (
+        "TIME_PERIOD,OBS_VALUE\n"
+        "2024-01-02,3.0\n"
+        "2024-01-01,not-a-number\n"
+        "2024-01-02,3.5\n"
+        "bad-date,9.0\n"
+        "2024-01-01,4.0\n"
+    )
+    response = MagicMock()
+    response.text = csv_data
+    response.raise_for_status = MagicMock()
+
+    cache_manager = MagicMock()
+    cache_manager.load.return_value = None
+    cache_manager.is_file_fresh.return_value = False
+    series = DepositRateSeries(
+        url="https://example.test/ecb",
+        label="ECB deposit facility rate",
+        cache_manager=cache_manager,
+    )
+
+    with patch("market_analysis.deposit_rate.requests.get", return_value=response):
+        result = series.fetch()
+
+    assert result is not None
+    saved_df = cache_manager.save.call_args.args[0]
+    assert list(saved_df["TIME_PERIOD"].dt.strftime("%Y-%m-%d")) == [
+        "2024-01-01",
+        "2024-01-02",
+    ]
+    assert list(saved_df["OBS_VALUE"]) == [4.0, 3.5]
+    import pandas as pd
+
+    pd.testing.assert_frame_equal(result.reset_index(drop=True), saved_df)
 
 
 def test_get_deposit_rate_series_uses_fetcher_cache_manager() -> None:

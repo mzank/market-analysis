@@ -22,6 +22,27 @@ def _ecb_cache_key(url: str) -> str:
     return f"{ECB_CACHE_NAME}_{url_hash}"
 
 
+def _normalize_rate_data(data: pd.DataFrame) -> pd.DataFrame:
+    """Normalize ECB rate rows to sorted, unique TIME_PERIOD/OBS_VALUE data."""
+    if "TIME_PERIOD" not in data.columns or "OBS_VALUE" not in data.columns:
+        return pd.DataFrame(columns=["TIME_PERIOD", "OBS_VALUE"])
+
+    normalized = (
+        data[["TIME_PERIOD", "OBS_VALUE"]]
+        .assign(
+            TIME_PERIOD=lambda d: pd.to_datetime(
+                d["TIME_PERIOD"], errors="coerce", format="mixed"
+            ),
+            OBS_VALUE=lambda d: pd.to_numeric(d["OBS_VALUE"], errors="coerce"),
+        )
+        .dropna(subset=["TIME_PERIOD", "OBS_VALUE"])
+        .drop_duplicates(subset="TIME_PERIOD", keep="last")
+        .sort_values("TIME_PERIOD")
+        .reset_index(drop=True)
+    )
+    return normalized
+
+
 class DepositRateSeries:
     """Represent the ECB deposit facility rate series with local caching."""
 
@@ -97,18 +118,7 @@ class DepositRateSeries:
                 return self.df
             return None
 
-        if data.empty or "TIME_PERIOD" not in data.columns:
-            print(f"No usable data for {self.label}")
-            if cached is not None:
-                print(f"Using stale cached data for {self.label}")
-                self.df = cached
-                return self.df
-            return None
-
-        data["TIME_PERIOD"] = pd.to_datetime(
-            data["TIME_PERIOD"], errors="coerce", format="mixed"
-        )
-        data = data.dropna(subset=["TIME_PERIOD"])
+        data = _normalize_rate_data(data)
         if data.empty:
             print(f"No usable data for {self.label}")
             if cached is not None:
@@ -199,19 +209,8 @@ def calculate_daily_interest(
     if not 1 <= withdrawal_day <= 31:
         raise ValueError("withdrawal_day must be between 1 and 31")
 
-    rates = (
-        data[["TIME_PERIOD", "OBS_VALUE"]]
-        .assign(
-            TIME_PERIOD=lambda d: pd.to_datetime(
-                d["TIME_PERIOD"], errors="coerce", format="mixed"
-            ),
-            OBS_VALUE=lambda d: pd.to_numeric(d["OBS_VALUE"], errors="coerce"),
-        )
-        .dropna(subset=["TIME_PERIOD", "OBS_VALUE"])
-        .drop_duplicates(subset="TIME_PERIOD", keep="last")
-        .sort_values("TIME_PERIOD")
-        .set_index("TIME_PERIOD")["OBS_VALUE"]
-    )
+    normalized = _normalize_rate_data(data)
+    rates = normalized.set_index("TIME_PERIOD")["OBS_VALUE"]
 
     if rates.empty:
         raise ValueError("data contains no valid rate observations")
