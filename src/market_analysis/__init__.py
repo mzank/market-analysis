@@ -19,12 +19,14 @@ Public API:
 from importlib.metadata import PackageNotFoundError, version
 
 from .asset import Asset, calculate_daily_interest
+from .cachemanager import CacheManager
 from .cli import print_month_starts, print_period_summary
 from .datafetcher import DataFetcher, fetch_deposit_rate_data
 
 __all__ = [
     "DataFetcher",
     "Asset",
+    "CacheManager",
     "fetch_deposit_rate_data",
     "calculate_daily_interest",
     "print_period_summary",
