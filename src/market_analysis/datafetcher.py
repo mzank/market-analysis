@@ -1,15 +1,20 @@
 """
-Concurrent asset loading utilities.
+Concurrent asset loading and ECB rate download utilities.
 
 This module defines the DataFetcher class, which creates Asset
 instances and downloads their data in parallel using threads.
+It also provides helpers for downloading ECB reference rate data.
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from io import StringIO
+
+import pandas as pd
+import requests
 
 from .asset import Asset
 from .cachemanager import CacheManager
-from .config import MAX_WORKERS
+from .config import DEPOSIT_RATE_URL, MAX_WORKERS, REQUEST_TIMEOUT
 
 
 class DataFetcher:
@@ -79,3 +84,28 @@ class DataFetcher:
                 results[ticker] = assets_by_ticker[ticker]
 
         return results
+
+
+def fetch_deposit_rate_data(url: str = DEPOSIT_RATE_URL) -> pd.DataFrame:
+    """Download the ECB deposit facility rate series.
+
+    Parameters
+    ----------
+    url : str, default DEPOSIT_RATE_URL
+        ECB Data Portal series URL.
+
+    Returns
+    -------
+    pd.DataFrame
+        CSV data with ``TIME_PERIOD`` parsed as datetime.
+    """
+    response = requests.get(
+        url,
+        params={"format": "csvdata"},
+        timeout=REQUEST_TIMEOUT,
+    )
+    response.raise_for_status()
+
+    data = pd.read_csv(StringIO(response.text))
+    data["TIME_PERIOD"] = pd.to_datetime(data["TIME_PERIOD"])
+    return data

@@ -30,3 +30,4 @@ repos:
         additional_dependencies:
           - pandas-stubs
           - types-setuptools
+          - types-requests
