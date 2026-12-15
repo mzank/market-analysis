@@ -10,16 +10,25 @@ visualizations for financial analysis.
 Public API:
     - DataFetcher: Load and manage multiple financial assets
     - Asset: Analyze and visualize individual asset performance
+    - fetch_deposit_rate_data: Download ECB deposit facility rate data
+    - calculate_daily_interest: Compound daily interest with ECB rates
+    - print_period_summary: Print period summary for interest calculations
+    - print_month_starts: Print month-start states for interest calculations
 """
 
 from importlib.metadata import PackageNotFoundError, version
 
-from .asset import Asset
-from .datafetcher import DataFetcher
+from .asset import Asset, calculate_daily_interest
+from .cli import print_month_starts, print_period_summary
+from .datafetcher import DataFetcher, fetch_deposit_rate_data
 
 __all__ = [
     "DataFetcher",
     "Asset",
+    "fetch_deposit_rate_data",
+    "calculate_daily_interest",
+    "print_period_summary",
+    "print_month_starts",
     "__version__",
 ]
 
