@@ -710,8 +710,20 @@ class TestCalculationMethods:
         prices = pd.Series([100.0, 105.0, 102.0, 108.0, 110.0, 115.0], index=dates)
         returns = prices.pct_change().dropna()
 
-        result = asset.calculate_rolling_sharpe(prices, 2, 0.01, "ME")
-        expected = (returns.rolling(2).mean() - 0.01) / returns.rolling(2).std()
+        result = asset.calculate_rolling_sharpe(prices, 2, 0.12, "ME")
+        expected = (returns.rolling(2).mean() - 0.12 / 12) / returns.rolling(2).std()
+        pd.testing.assert_series_equal(result, expected)
+
+    def test_rolling_sharpe_yearly_annualization(
+        self, asset_factory: Callable[[pd.DataFrame | None], Asset]
+    ) -> None:
+        asset = asset_factory(None)
+        dates = pd.date_range("2018-12-31", periods=4, freq="YE")
+        prices = pd.Series([100.0, 110.0, 121.0, 133.1], index=dates)
+        returns = prices.pct_change().dropna()
+
+        result = asset.calculate_rolling_sharpe(prices, 2, 0.03, "YE")
+        expected = (returns.rolling(2).mean() - 0.03) / returns.rolling(2).std()
         pd.testing.assert_series_equal(result, expected)
 
     def test_rolling_sharpe_daily_annualization(

@@ -386,6 +386,14 @@ class Asset:
 
         return rolling
 
+    @staticmethod
+    def _annualization_factor(frequency: str) -> float:
+        """Return annualization periods for a supported sampling frequency."""
+        factors = {"D": 252.0, "ME": 12.0, "YE": 1.0}
+        if frequency not in factors:
+            raise ValueError(f"Unsupported frequency: {frequency}")
+        return factors[frequency]
+
     def calculate_rolling_sharpe(
         self,
         prices: pd.Series,
@@ -414,7 +422,7 @@ class Asset:
             Rolling Sharpe ratio series.
         """
 
-        rf_period = risk_free_rate / 252 if frequency == "D" else risk_free_rate
+        rf_period = risk_free_rate / self._annualization_factor(frequency)
         rolling_vol = self.calculate_rolling_volatility(prices, window, frequency)
         rolling_mean = self._returns(prices).rolling(window).mean()
 
