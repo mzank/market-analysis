@@ -64,23 +64,16 @@ class DataFetcher:
             for ticker, cfg in self.ticker_config.items()
         ]
 
-        assets_by_ticker = {asset.ticker: asset for asset in assets}
-
         # Fetch concurrently
         with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
             futures = {asset.ticker: executor.submit(asset.fetch) for asset in assets}
 
         # Assemble results in ticker_config order
-        results: dict[str, Asset] = {}
-        for ticker in self.ticker_config:
-            future = futures.get(ticker)
-            if future is None:
-                continue
-            df = future.result()
-            if df is not None:
-                results[ticker] = assets_by_ticker[ticker]
-
-        return results
+        return {
+            asset.ticker: asset
+            for asset in assets
+            if futures[asset.ticker].result() is not None
+        }
 
     def get_deposit_rate_series(self, url: str = DEPOSIT_RATE_URL) -> DepositRateSeries:
         """Create a deposit rate series using this fetcher's cache manager."""
