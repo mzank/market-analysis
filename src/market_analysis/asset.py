@@ -66,7 +66,7 @@ class Asset:
 
         # Attempt cache load
         cached = self.cache_manager.load(self.ticker)
-        if cached is not None and self.cache_manager.is_fresh(cached):
+        if cached is not None and self.cache_manager.is_price_data_fresh(cached):
             self.df = cached
             return self.df
 
@@ -82,37 +82,58 @@ class Asset:
                 return self.df
             return None
 
-        if hist.empty:
-            print(f"No usable data for {self.ticker}")
+        try:
+            if hist.empty:
+                print(f"No usable data for {self.ticker}")
+                if cached is not None:
+                    print(f"Using stale cached data for {self.ticker}")
+                    self.df = cached
+                    return self.df
+                return None
+
+            # Prefer Adjusted Close
+            if "Adj Close" in hist.columns:
+                df = hist[["Adj Close"]].rename(columns={"Adj Close": "AdjClose"})
+            elif "Close" in hist.columns:
+                df = hist[["Close"]].rename(columns={"Close": "AdjClose"})
+            else:
+                print(f"No usable price column for {self.ticker}")
+                if cached is not None:
+                    print(f"Using stale cached data for {self.ticker}")
+                    self.df = cached
+                    return self.df
+                return None
+
+            raw_index = hist.index
+            if isinstance(raw_index, pd.DatetimeIndex):
+                idx = raw_index
+            else:
+                idx = pd.to_datetime(raw_index, errors="coerce", format="mixed")
+
+            # Preserve the original exchange dates and remove timezone information
+            if getattr(idx, "tz", None) is not None:
+                idx = idx.tz_localize(None)
+            idx = idx.normalize()
+
+            df.index = idx
+            valid_index = ~pd.isna(df.index)
+            df = df.loc[valid_index]
+            if df.empty:
+                print(f"No usable data for {self.ticker}")
+                if cached is not None:
+                    print(f"Using stale cached data for {self.ticker}")
+                    self.df = cached
+                    return self.df
+                return None
+        except Exception as exc:
+            print(f"No usable data for {self.ticker}: {exc}")
             if cached is not None:
                 print(f"Using stale cached data for {self.ticker}")
                 self.df = cached
                 return self.df
             return None
 
-        # Prefer Adjusted Close
-        if "Adj Close" in hist.columns:
-            df = hist[["Adj Close"]].rename(columns={"Adj Close": "AdjClose"})
-        elif "Close" in hist.columns:
-            df = hist[["Close"]].rename(columns={"Close": "AdjClose"})
-        else:
-            print(f"No usable price column for {self.ticker}")
-            if cached is not None:
-                print(f"Using stale cached data for {self.ticker}")
-                self.df = cached
-                return self.df
-            return None
-
-        idx = pd.to_datetime(hist.index)
-
-        # Preserve the original exchange dates and remove timezone information
-        if idx.tz is not None:
-            idx = idx.tz_localize(None)
-        idx = idx.normalize()
-
-        df.index = idx
         self.df = df
-
         self.cache_manager.save(df, self.ticker)
         return self.df
 
@@ -437,8 +458,9 @@ class Asset:
         """
         Print summary statistics for the asset within a date range.
 
-        Statistics include total return, CAGR, annualized volatility,
-        maximum drawdown, and autocorrelation (daily, monthly, yearly).
+        Statistics include total return, CAGR, volatility (annualized for
+        daily data), maximum drawdown, and autocorrelation (daily, monthly,
+        yearly).
 
         Parameters
         ----------
@@ -490,7 +512,8 @@ class Asset:
         print(f"End price:   {end_price:.2f}")
         print(f"Total return: {total_return:.2%}")
         print(f"CAGR:         {cagr:.2%}")
-        print(f"Volatility:   {vol_annualized:.2%}")
+        volatility_label = "Annualized volatility" if frequency == "D" else "Volatility"
+        print(f"{volatility_label + ':':<14}{vol_annualized:.2%}")
         print(f"Max drawdown: {max_dd:.2%}")
         print("Autocorrelation:")
         print(f"  Daily:   {auto_correlation['daily']:.4f}")

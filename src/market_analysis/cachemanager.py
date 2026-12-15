@@ -58,11 +58,17 @@ class CacheManager:
         return os.path.join(self.cache_dir, f"{name}.parquet")
 
     def is_fresh(self, df: pd.DataFrame) -> bool:
+        """Compatibility alias for :meth:`is_price_data_fresh`."""
+        return self.is_price_data_fresh(df)
+
+    def is_price_data_fresh(self, df: pd.DataFrame) -> bool:
         """
-        Determine whether cached data is sufficiently recent.
+        Determine whether cached price data is current by observation date.
 
         Freshness is determined by comparing the most recent date
-        in the dataset to the latest business day.
+        in the dataset to the latest business day. Use this for
+        market price series; for file-age freshness use
+        :meth:`is_cache_file_fresh`.
 
         Parameters
         ----------
@@ -85,11 +91,16 @@ class CacheManager:
         return age <= CACHE_MAX_AGE
 
     def is_file_fresh(self, name: str, max_age_days: int = CACHE_MAX_AGE) -> bool:
-        """
-        Determine whether a cached file is recent enough by modification time.
+        """Compatibility alias for :meth:`is_cache_file_fresh`."""
+        return self.is_cache_file_fresh(name, max_age_days=max_age_days)
 
-        This is a generic freshness check for cached datasets that do not use
-        the price-series "latest business day" freshness policy.
+    def is_cache_file_fresh(self, name: str, max_age_days: int = CACHE_MAX_AGE) -> bool:
+        """
+        Determine whether a cache file is recent enough by modification time.
+
+        This is a generic file-age freshness check for cached datasets that do
+        not use the price-series business-day freshness policy. Use
+        :meth:`is_price_data_fresh` for market price observations.
 
         Parameters
         ----------

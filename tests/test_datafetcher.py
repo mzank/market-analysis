@@ -160,7 +160,7 @@ def test_deposit_rate_series_fetch_downloads_and_caches() -> None:
 
     cache_manager = MagicMock()
     cache_manager.load.return_value = None
-    cache_manager.is_file_fresh.return_value = False
+    cache_manager.is_cache_file_fresh.return_value = False
     series = DepositRateSeries(
         url="https://example.test/ecb",
         label="ECB deposit facility rate",
@@ -192,7 +192,7 @@ def test_deposit_rate_series_fetch_uses_fresh_cache() -> None:
 
     cache_manager = MagicMock()
     cache_manager.load.return_value = cached_df
-    cache_manager.is_file_fresh.return_value = True
+    cache_manager.is_cache_file_fresh.return_value = True
     series = DepositRateSeries(
         url="https://example.test/ecb",
         label="ECB deposit facility rate",
@@ -205,8 +205,8 @@ def test_deposit_rate_series_fetch_uses_fresh_cache() -> None:
     assert result is cached_df
     mock_get.assert_not_called()
     cache_manager.save.assert_not_called()
-    cache_manager.is_file_fresh.assert_called_once()
-    _, kwargs = cache_manager.is_file_fresh.call_args
+    cache_manager.is_cache_file_fresh.assert_called_once()
+    _, kwargs = cache_manager.is_cache_file_fresh.call_args
     assert kwargs["max_age_days"] == 1
 
 
@@ -220,7 +220,7 @@ def test_deposit_rate_series_fetch_refetches_stale_cache() -> None:
     stale_df = MagicMock()
     cache_manager = MagicMock()
     cache_manager.load.return_value = stale_df
-    cache_manager.is_file_fresh.return_value = False
+    cache_manager.is_cache_file_fresh.return_value = False
     series = DepositRateSeries(
         url="https://example.test/ecb",
         label="ECB deposit facility rate",
@@ -242,7 +242,7 @@ def test_deposit_rate_series_uses_url_specific_cache_key() -> None:
     """Different ECB URLs should not share the same cache key."""
     cache_manager = MagicMock()
     cache_manager.load.return_value = None
-    cache_manager.is_file_fresh.return_value = False
+    cache_manager.is_cache_file_fresh.return_value = False
 
     response = MagicMock()
     response.text = "TIME_PERIOD,OBS_VALUE\n2024-01-01,4.0\n"
@@ -282,7 +282,7 @@ def test_deposit_rate_series_fetch_normalizes_rows_before_caching() -> None:
 
     cache_manager = MagicMock()
     cache_manager.load.return_value = None
-    cache_manager.is_file_fresh.return_value = False
+    cache_manager.is_cache_file_fresh.return_value = False
     series = DepositRateSeries(
         url="https://example.test/ecb",
         label="ECB deposit facility rate",
@@ -366,7 +366,7 @@ def test_deposit_rate_series_fetch_returns_none_on_request_error() -> None:
 
     cache_manager = MagicMock()
     cache_manager.load.return_value = None
-    cache_manager.is_file_fresh.return_value = False
+    cache_manager.is_cache_file_fresh.return_value = False
     series = DepositRateSeries(
         url="https://example.test/ecb",
         label="ECB deposit facility rate",
@@ -392,7 +392,7 @@ def test_deposit_rate_series_fetch_returns_none_on_http_status_error() -> None:
     response.raise_for_status.side_effect = requests.HTTPError("500")
     cache_manager = MagicMock()
     cache_manager.load.return_value = None
-    cache_manager.is_file_fresh.return_value = False
+    cache_manager.is_cache_file_fresh.return_value = False
     series = DepositRateSeries(
         url="https://example.test/ecb",
         label="ECB deposit facility rate",
@@ -413,7 +413,7 @@ def test_deposit_rate_series_fetch_returns_none_on_csv_parse_error() -> None:
     response.raise_for_status = MagicMock()
     cache_manager = MagicMock()
     cache_manager.load.return_value = None
-    cache_manager.is_file_fresh.return_value = False
+    cache_manager.is_cache_file_fresh.return_value = False
     series = DepositRateSeries(
         url="https://example.test/ecb",
         label="ECB deposit facility rate",
@@ -449,7 +449,7 @@ def test_deposit_rate_series_fetch_returns_none_for_empty_or_missing_time_period
     response.raise_for_status = MagicMock()
     cache_manager = MagicMock()
     cache_manager.load.return_value = None
-    cache_manager.is_file_fresh.return_value = False
+    cache_manager.is_cache_file_fresh.return_value = False
     series = DepositRateSeries(
         url="https://example.test/ecb",
         label="ECB deposit facility rate",
@@ -470,7 +470,7 @@ def test_deposit_rate_series_fetch_returns_none_when_all_time_periods_invalid() 
     response.raise_for_status = MagicMock()
     cache_manager = MagicMock()
     cache_manager.load.return_value = None
-    cache_manager.is_file_fresh.return_value = False
+    cache_manager.is_cache_file_fresh.return_value = False
     series = DepositRateSeries(
         url="https://example.test/ecb",
         label="ECB deposit facility rate",
@@ -491,7 +491,7 @@ def test_deposit_rate_series_fetch_falls_back_to_stale_cache_on_request_error() 
     stale_df = MagicMock()
     cache_manager = MagicMock()
     cache_manager.load.return_value = stale_df
-    cache_manager.is_file_fresh.return_value = False
+    cache_manager.is_cache_file_fresh.return_value = False
     series = DepositRateSeries(
         url="https://example.test/ecb",
         label="ECB deposit facility rate",

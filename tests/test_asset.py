@@ -163,7 +163,7 @@ class TestFetch:
         self, mock_cache_manager: MagicMock, sample_prices: pd.DataFrame
     ) -> None:
         mock_cache_manager.load.return_value = sample_prices
-        mock_cache_manager.is_fresh.return_value = True
+        mock_cache_manager.is_price_data_fresh.return_value = True
 
         asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
         df = asset.fetch()
@@ -171,7 +171,7 @@ class TestFetch:
         assert df is not None
         pd.testing.assert_frame_equal(df, sample_prices)
         mock_cache_manager.load.assert_called_once_with("TEST")
-        mock_cache_manager.is_fresh.assert_called_once_with(sample_prices)
+        mock_cache_manager.is_price_data_fresh.assert_called_once_with(sample_prices)
         mock_cache_manager.save.assert_not_called()
 
     def test_fetch_stale_cache_downloads(
@@ -181,7 +181,7 @@ class TestFetch:
         sample_prices: pd.DataFrame,
     ) -> None:
         mock_cache_manager.load.return_value = sample_prices
-        mock_cache_manager.is_fresh.return_value = False
+        mock_cache_manager.is_price_data_fresh.return_value = False
 
         mock_hist = sample_prices.copy()
         mock_hist.columns = pd.Index(["Adj Close"])
@@ -221,7 +221,7 @@ class TestFetch:
         sample_prices: pd.DataFrame,
     ) -> None:
         mock_cache_manager.load.return_value = sample_prices
-        mock_cache_manager.is_fresh.return_value = False
+        mock_cache_manager.is_price_data_fresh.return_value = False
 
         mock_ticker = Mock()
         mock_ticker.history.side_effect = RuntimeError("network down")
@@ -245,7 +245,7 @@ class TestFetch:
         sample_prices: pd.DataFrame,
     ) -> None:
         mock_cache_manager.load.return_value = sample_prices
-        mock_cache_manager.is_fresh.return_value = False
+        mock_cache_manager.is_price_data_fresh.return_value = False
 
         mock_ticker = Mock()
         mock_ticker.history.return_value = pd.DataFrame()
@@ -275,6 +275,33 @@ class TestFetch:
 
         asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
         assert asset.fetch() is None
+
+    def test_fetch_falls_back_to_stale_cache_on_malformed_data(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        mock_cache_manager: MagicMock,
+        sample_prices: pd.DataFrame,
+    ) -> None:
+        mock_cache_manager.load.return_value = sample_prices
+        mock_cache_manager.is_price_data_fresh.return_value = False
+
+        mock_hist = pd.DataFrame(
+            {"Adj Close": [1, 2, 3]}, index=["bad-date", "also-bad", "nope"]
+        )
+        mock_ticker = Mock()
+        mock_ticker.history.return_value = mock_hist
+
+        monkeypatch.setattr(
+            "market_analysis.asset.yf.Ticker",
+            lambda ticker: mock_ticker,
+        )
+
+        asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
+        df = asset.fetch()
+
+        assert df is sample_prices
+        assert asset.df is sample_prices
+        mock_cache_manager.save.assert_not_called()
 
 
 # ---------------------------------------------------------------------

@@ -86,7 +86,7 @@ class DepositRateSeries:
 
         cache_key = _ecb_cache_key(self.url)
         cached = self.cache_manager.load(cache_key)
-        if cached is not None and self.cache_manager.is_file_fresh(
+        if cached is not None and self.cache_manager.is_cache_file_fresh(
             cache_key, max_age_days=CACHE_MAX_AGE
         ):
             self.df = cached
