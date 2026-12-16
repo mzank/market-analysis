@@ -521,7 +521,7 @@ class Asset:
         end_price = prices.iloc[-1]
         total_return = self.calculate_total_return(prices)
         cagr = self.calculate_cagr(prices, total_return)
-        vol_annualized = self.calculate_volatility(prices, frequency)
+        volatility = self.calculate_volatility(prices, frequency)
         max_dd = self.calculate_max_drawdown(prices)
         # Autocorrelations are always reported at daily/monthly/yearly
         # frequency, so compute them from the unresampled prices.
@@ -538,7 +538,7 @@ class Asset:
         print(f"Total return: {total_return:.2%}")
         print(f"CAGR:         {cagr:.2%}")
         volatility_label = "Annualized volatility" if frequency == "D" else "Volatility"
-        print(f"{volatility_label + ':':<14}{vol_annualized:.2%}")
+        print(f"{volatility_label + ':':<14}{volatility:.2%}")
         print(f"Max drawdown: {max_dd:.2%}")
         print("Autocorrelation (daily prices):")
         print(f"  Daily:   {auto_correlation['daily']:.4f}")
