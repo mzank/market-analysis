@@ -148,10 +148,14 @@ class Asset:
         ------
         TypeError
             If fetch() has not been called or no data is available.
+        ValueError
+            If the frequency is not supported.
         """
 
         if self.df is None:
             raise TypeError(f"No data available for {self.label}. Call fetch() first.")
+
+        self._frequency_spec(frequency)
 
         start = pd.Timestamp(start_date)
         end = pd.Timestamp(end_date)
@@ -249,12 +253,18 @@ class Asset:
         -------
         float
             Standard deviation of returns (annualized for daily data).
+
+        Raises
+        ------
+        ValueError
+            If the frequency is not supported.
         """
 
+        annualization_factor = self._annualization_factor(frequency)
         volatility = self._returns(prices).std()
 
         if frequency == "D":
-            return float(volatility * np.sqrt(252))
+            return float(volatility * np.sqrt(annualization_factor))
 
         return float(volatility)
 
@@ -327,8 +337,14 @@ class Asset:
         -------
         float
             Lag-1 autocorrelation, or NaN for fewer than three returns.
+
+        Raises
+        ------
+        ValueError
+            If the frequency is not supported.
         """
 
+        self._frequency_spec(frequency)
         data = prices.resample(frequency).last() if frequency != "D" else prices
         returns = self._returns(data)
 
@@ -383,32 +399,43 @@ class Asset:
         -------
         pandas.Series
             Rolling volatility series.
+
+        Raises
+        ------
+        ValueError
+            If the frequency is not supported.
         """
 
+        annualization_factor = self._annualization_factor(frequency)
         rolling = self._returns(prices).rolling(window).std()
 
         if frequency == "D":
-            return rolling * np.sqrt(252)
+            return rolling * np.sqrt(annualization_factor)
 
         return rolling
 
-    @staticmethod
-    def _annualization_factor(frequency: str) -> float:
-        """Return annualization periods for a supported sampling frequency."""
-        factors = {"D": 252.0, "ME": 12.0, "YE": 1.0}
-        if frequency not in factors:
-            raise ValueError(f"Unsupported frequency: {frequency}")
-        return factors[frequency]
+    _FREQUENCY_SPECS: dict[str, tuple[float, str, str]] = {
+        "D": (252.0, "day", "days"),
+        "ME": (12.0, "month", "months"),
+        "YE": (1.0, "year", "years"),
+    }
 
-    @staticmethod
-    def _frequency_unit(frequency: str, count: int) -> str:
+    @classmethod
+    def _frequency_spec(cls, frequency: str) -> tuple[float, str, str]:
+        """Return (annualization_factor, singular_unit, plural_unit) for a frequency."""
+        if frequency not in cls._FREQUENCY_SPECS:
+            raise ValueError(f"Unsupported frequency: {frequency}")
+        return cls._FREQUENCY_SPECS[frequency]
+
+    @classmethod
+    def _annualization_factor(cls, frequency: str) -> float:
+        """Return annualization periods for a supported sampling frequency."""
+        return cls._frequency_spec(frequency)[0]
+
+    @classmethod
+    def _frequency_unit(cls, frequency: str, count: int) -> str:
         """Return a human-readable observation unit for a frequency code."""
-        units = {
-            "D": ("day", "days"),
-            "ME": ("month", "months"),
-            "YE": ("year", "years"),
-        }
-        singular, plural = units.get(frequency, ("period", "periods"))
+        _, singular, plural = cls._frequency_spec(frequency)
         return singular if count == 1 else plural
 
     def calculate_rolling_sharpe(
