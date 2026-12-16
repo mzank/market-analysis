@@ -205,9 +205,9 @@ def test_deposit_rate_series_fetch_uses_fresh_cache() -> None:
     assert result is cached_df
     mock_get.assert_not_called()
     cache_manager.save.assert_not_called()
-    cache_manager.is_cache_file_fresh.assert_called_once()
-    _, kwargs = cache_manager.is_cache_file_fresh.call_args
-    assert kwargs["max_age_days"] == 1
+    cache_manager.is_cache_file_fresh.assert_called_once_with(
+        "ecb_deposit_facility_rate_42093372d291"
+    )
 
 
 def test_deposit_rate_series_fetch_refetches_stale_cache() -> None:

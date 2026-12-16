@@ -13,7 +13,7 @@ import requests
 from pandas._typing import TimestampConvertibleTypes
 
 from .cachemanager import CacheManager
-from .config import CACHE_MAX_AGE, ECB_CACHE_NAME, REQUEST_TIMEOUT
+from .config import ECB_CACHE_NAME, REQUEST_TIMEOUT
 
 
 def _ecb_cache_key(url: str) -> str:
@@ -86,9 +86,7 @@ class DepositRateSeries:
 
         cache_key = _ecb_cache_key(self.url)
         cached = self.cache_manager.load(cache_key)
-        if cached is not None and self.cache_manager.is_cache_file_fresh(
-            cache_key, max_age_days=CACHE_MAX_AGE
-        ):
+        if cached is not None and self.cache_manager.is_cache_file_fresh(cache_key):
             self.df = cached
             return self.df
 
