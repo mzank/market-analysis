@@ -57,10 +57,6 @@ class CacheManager:
 
         return os.path.join(self.cache_dir, f"{name}.parquet")
 
-    def is_fresh(self, df: pd.DataFrame) -> bool:
-        """Compatibility alias for :meth:`is_price_data_fresh`."""
-        return self.is_price_data_fresh(df)
-
     def is_price_data_fresh(self, df: pd.DataFrame) -> bool:
         """
         Determine whether cached price data is current by observation date.
@@ -89,10 +85,6 @@ class CacheManager:
 
         age = (ref_day - youngest_date).days
         return age <= CACHE_MAX_AGE
-
-    def is_file_fresh(self, name: str, max_age_days: int = CACHE_MAX_AGE) -> bool:
-        """Compatibility alias for :meth:`is_cache_file_fresh`."""
-        return self.is_cache_file_fresh(name, max_age_days=max_age_days)
 
     def is_cache_file_fresh(self, name: str, max_age_days: int = CACHE_MAX_AGE) -> bool:
         """
