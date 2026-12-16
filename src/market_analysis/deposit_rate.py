@@ -90,6 +90,14 @@ class DepositRateSeries:
             self.df = cached
             return self.df
 
+        def _fallback(message: str) -> pd.DataFrame | None:
+            print(message)
+            if cached is not None:
+                print(f"Using stale cached data for {self.label}")
+                self.df = cached
+                return self.df
+            return None
+
         print(f"Downloading data for {self.label}")
         try:
             response = requests.get(
@@ -99,12 +107,7 @@ class DepositRateSeries:
             )
             response.raise_for_status()
         except requests.RequestException as exc:
-            print(f"Failed to download data for {self.label}: {exc}")
-            if cached is not None:
-                print(f"Using stale cached data for {self.label}")
-                self.df = cached
-                return self.df
-            return None
+            return _fallback(f"Failed to download data for {self.label}: {exc}")
 
         parse_error: Exception | None = None
         try:
@@ -116,12 +119,7 @@ class DepositRateSeries:
         data = _normalize_rate_data(data)
         if data.empty:
             detail = f": {parse_error}" if parse_error is not None else ""
-            print(f"No usable data for {self.label}{detail}")
-            if cached is not None:
-                print(f"Using stale cached data for {self.label}")
-                self.df = cached
-                return self.df
-            return None
+            return _fallback(f"No usable data for {self.label}{detail}")
 
         self.df = data
         self.cache_manager.save(data, cache_key)
