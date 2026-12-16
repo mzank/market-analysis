@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pytest
 
-from market_analysis import cli
+from market_analysis import cli, deposit_rate
 
 
 @pytest.fixture
@@ -179,7 +179,7 @@ def test_print_month_starts_prints_first_day_rows(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Only first-of-month rows are printed in the month-start report."""
-    cli.print_month_starts(_interest_result_df())
+    deposit_rate.print_month_starts(_interest_result_df())
 
     out = capsys.readouterr().out
     assert "State on the first day of each month" in out
@@ -194,7 +194,7 @@ def test_print_month_starts_prints_first_day_rows(
 def test_print_month_starts_handles_empty(capsys: pytest.CaptureFixture[str]) -> None:
     """Empty month-start input prints a friendly message."""
 
-    cli.print_month_starts(pd.DataFrame())
+    deposit_rate.print_month_starts(pd.DataFrame())
 
     out = capsys.readouterr().out
     assert "No data in the period." in out
@@ -205,7 +205,7 @@ def test_print_month_starts_handles_no_month_start_rows(
 ) -> None:
     """Periods without a month-start day print a specific message."""
     df = _interest_result_df().loc[["2024-01-15", "2024-07-10"]]
-    cli.print_month_starts(df)
+    deposit_rate.print_month_starts(df)
 
     out = capsys.readouterr().out
     assert "No first days of a month in the period." in out
@@ -215,7 +215,7 @@ def test_print_period_summary_prints_start_jan_jul_end_without_duplicates(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Summary includes start/end and Jan/Jul boundaries without duplicates."""
-    cli.print_period_summary(_interest_result_df())
+    deposit_rate.print_period_summary(_interest_result_df())
 
     out = capsys.readouterr().out
     assert "State at start/end and on 1 January / 1 July" in out
@@ -230,7 +230,7 @@ def test_print_period_summary_prints_start_jan_jul_end_without_duplicates(
 def test_print_period_summary_handles_empty(capsys: pytest.CaptureFixture[str]) -> None:
     """Empty summary input prints a friendly message."""
 
-    cli.print_period_summary(pd.DataFrame())
+    deposit_rate.print_period_summary(pd.DataFrame())
 
     out = capsys.readouterr().out
     assert "No data in the period." in out
