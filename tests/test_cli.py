@@ -82,13 +82,14 @@ def test_cli_execution_with_required_arguments(
     mock_asset.print_asset_stats.assert_called_once_with(
         "2020-01-01",
         "2021-01-01",
-        frequency="ME",
+        frequency="D",
     )
 
     # Verify plotting called correctly
     mock_asset.plot_asset_stats.assert_called_once_with(
         start_date="2020-01-01",
         end_date="2021-01-01",
+        frequency="D",
         log_price=True,
         sharpe_window=126,
         risk_free_rate=0.02,
