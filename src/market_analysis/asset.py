@@ -417,6 +417,17 @@ class Asset:
             raise ValueError(f"Unsupported frequency: {frequency}")
         return factors[frequency]
 
+    @staticmethod
+    def _frequency_unit(frequency: str, count: int) -> str:
+        """Return a human-readable observation unit for a frequency code."""
+        units = {
+            "D": ("day", "days"),
+            "ME": ("month", "months"),
+            "YE": ("year", "years"),
+        }
+        singular, plural = units.get(frequency, ("period", "periods"))
+        return singular if count == 1 else plural
+
     def calculate_rolling_sharpe(
         self,
         prices: pd.Series,
@@ -461,8 +472,10 @@ class Asset:
         Print summary statistics for the asset within a date range.
 
         Statistics include total return, CAGR, volatility (annualized for
-        daily data), maximum drawdown, and autocorrelation (daily, monthly,
-        yearly).
+        daily data), maximum drawdown, and return autocorrelation. Return/
+        risk metrics use the selected resampling frequency; autocorrelations
+        are always reported at daily, monthly, and yearly scales computed
+        from daily prices.
 
         Parameters
         ----------
@@ -473,7 +486,7 @@ class Asset:
             End date of the analysis period. Accepts any pandas-compatible
             datetime input (e.g. str, datetime, date, Timestamp).
         frequency : str, default "D"
-            Resampling frequency (e.g., "D", "ME", "YE").
+            Resampling frequency for return/risk metrics (e.g., "D", "ME", "YE").
 
         Raises
         ------
@@ -517,7 +530,7 @@ class Asset:
         volatility_label = "Annualized volatility" if frequency == "D" else "Volatility"
         print(f"{volatility_label + ':':<14}{vol_annualized:.2%}")
         print(f"Max drawdown: {max_dd:.2%}")
-        print("Autocorrelation:")
+        print("Autocorrelation (daily prices):")
         print(f"  Daily:   {auto_correlation['daily']:.4f}")
         print(f"  Monthly: {auto_correlation['monthly']:.4f}")
         print(f"  Yearly:  {auto_correlation['yearly']:.4f}")
@@ -557,7 +570,8 @@ class Asset:
         log_price : bool, default False
             If True, uses logarithmic scale for price axis.
         sharpe_window : int, default 126
-            Rolling window size for volatility and Sharpe ratio.
+            Rolling window size, in observations of the selected frequency,
+            for volatility and Sharpe ratio.
         risk_free_rate : float, default 0.0
             Annualized risk-free rate used in Sharpe ratio calculation.
         figsize : tuple[float, float], default (10, 10)
@@ -621,9 +635,11 @@ class Asset:
         axes[2].yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: f"{y:.0%}"))
         axes[2].grid(True, alpha=0.3)
 
+        window_unit = self._frequency_unit(frequency, sharpe_window)
+
         # --- Rolling volatility ---
         axes[3].plot(rolling_vol.index, rolling_vol, color="purple")
-        axes[3].set_title(f"Rolling volatility ({sharpe_window} days)")
+        axes[3].set_title(f"Rolling volatility ({sharpe_window} {window_unit})")
         axes[3].yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: f"{y:.0%}"))
         axes[3].grid(True, alpha=0.3)
 
@@ -631,7 +647,7 @@ class Asset:
         axes[4].plot(rolling_sharpe.index, rolling_sharpe, color="green")
         axes[4].axhline(0, color="black", lw=1)
         axes[4].set_title(
-            f"Rolling sharpe ratio ({sharpe_window} days, "
+            f"Rolling sharpe ratio ({sharpe_window} {window_unit}, "
             f"risk free rate {risk_free_rate*100} % p.a.)"
         )
         axes[4].grid(True, alpha=0.3)
