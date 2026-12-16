@@ -161,6 +161,7 @@ class CacheManager:
         None
         """
 
-        df.attrs["schema_version"] = self.schema_version
+        to_save = df.copy(deep=False)
+        to_save.attrs = {**df.attrs, "schema_version": self.schema_version}
         path = self.get_cache_path(name)
-        df.to_parquet(path, engine=PARQUET_ENGINE)
+        to_save.to_parquet(path, engine=PARQUET_ENGINE)
