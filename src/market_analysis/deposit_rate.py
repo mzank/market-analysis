@@ -247,7 +247,7 @@ def calculate_daily_interest(
     net_interests = []
 
     for date, rate in daily_rates.items():
-        ts = date if isinstance(date, pd.Timestamp) else pd.Timestamp(str(date))
+        ts = pd.Timestamp(str(date))
         tax = 0.0
         if ts.day == 1:
             credited_interest = round(month_interest, 2)
