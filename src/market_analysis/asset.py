@@ -159,8 +159,7 @@ class Asset:
         -------
         pandas.Series | None
             Prepared price series, or None if fewer than two prices are
-            available in the requested period before resampling. After
-            resampling, the returned series may contain fewer observations.
+            available in the requested period, before or after resampling.
 
         Raises
         ------
@@ -181,6 +180,9 @@ class Asset:
 
         if frequency != "D":
             prices = prices.resample(frequency).last()
+
+        if len(prices) < 2:
+            return None
 
         return prices
 

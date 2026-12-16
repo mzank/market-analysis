@@ -360,11 +360,12 @@ class TestPrintStats:
         self,
         asset_factory: Callable[[pd.DataFrame | None], Asset],
         capsys: pytest.CaptureFixture[str],
-        sample_prices: pd.DataFrame,
         frequency: str,
     ) -> None:
-        asset = asset_factory(sample_prices)
-        asset.print_asset_stats("2020-01-01", "2020-01-05", frequency=frequency)
+        dates = pd.to_datetime(["2020-01-01", "2020-01-02", "2021-01-01", "2021-01-02"])
+        prices = pd.Series([100.0, 105.0, 110.0, 115.0], index=dates)
+        asset = asset_factory(pd.DataFrame({"AdjClose": prices}))
+        asset.print_asset_stats("2020-01-01", "2021-01-02", frequency=frequency)
 
         assert f"Frequency: {frequency}" in capsys.readouterr().out
 
@@ -372,13 +373,16 @@ class TestPrintStats:
         self,
         asset_factory: Callable[[pd.DataFrame | None], Asset],
         capsys: pytest.CaptureFixture[str],
-        sample_prices: pd.DataFrame,
     ) -> None:
-        asset = asset_factory(sample_prices)
+        dates = pd.to_datetime(
+            ["2020-01-01", "2020-01-02", "2020-01-03", "2021-01-01", "2021-01-02"]
+        )
+        prices = pd.Series([100.0, 110.0, 99.0, 108.9, 98.01], index=dates)
+        asset = asset_factory(pd.DataFrame({"AdjClose": prices}))
 
         asset.print_asset_stats(
             "2020-01-01",
-            "2020-01-05",
+            "2021-01-02",
             frequency="YE",
         )
 
@@ -543,16 +547,17 @@ class TestPlotStats:
         self,
         asset_factory: Callable[[pd.DataFrame | None], Asset],
         monkeypatch: pytest.MonkeyPatch,
-        sample_prices: pd.DataFrame,
     ) -> None:
-        asset = asset_factory(sample_prices)
+        dates = pd.to_datetime(["2020-01-01", "2020-01-02", "2020-02-01", "2020-02-02"])
+        prices = pd.Series([100.0, 105.0, 110.0, 115.0], index=dates)
+        asset = asset_factory(pd.DataFrame({"AdjClose": prices}))
 
         monkeypatch.setattr("matplotlib.pyplot.close", Mock())
         monkeypatch.setattr("matplotlib.pyplot.show", Mock())
 
         asset.plot_asset_stats(
             "2020-01-01",
-            "2020-01-05",
+            "2020-02-02",
             frequency="ME",
             sharpe_window=2,
             risk_free_rate=0.01,
@@ -580,9 +585,14 @@ class TestCalculationMethods:
         )
 
         resampled = asset._prepare_prices("2020-01-01", "2020-01-05", "ME")
+        assert resampled is None
+
+        dates = pd.to_datetime(["2020-01-01", "2020-01-02", "2020-02-01", "2020-02-02"])
+        prices = pd.Series([100.0, 105.0, 110.0, 115.0], index=dates)
+        asset = asset_factory(pd.DataFrame({"AdjClose": prices}))
+        resampled = asset._prepare_prices("2020-01-01", "2020-02-02", "ME")
         assert resampled is not None
-        assert len(resampled) == 1
-        assert resampled.iloc[0] == pytest.approx(110.0)
+        assert list(resampled) == [105.0, 115.0]
 
     def test_prepare_prices_insufficient_and_missing_data(
         self, asset_factory: Callable[[pd.DataFrame | None], Asset]
