@@ -70,26 +70,24 @@ class Asset:
             self.df = cached
             return self.df
 
-        # Fetch fresh data
-        print(f"Downloading data for {self.ticker}")
-        try:
-            hist = yf.Ticker(self.ticker).history(period="max")
-        except Exception as exc:
-            print(f"Failed to download data for {self.ticker}: {exc}")
+        def _fallback(message: str) -> pd.DataFrame | None:
+            print(message)
             if cached is not None:
                 print(f"Using stale cached data for {self.ticker}")
                 self.df = cached
                 return self.df
             return None
 
+        # Fetch fresh data
+        print(f"Downloading data for {self.ticker}")
+        try:
+            hist = yf.Ticker(self.ticker).history(period="max")
+        except Exception as exc:
+            return _fallback(f"Failed to download data for {self.ticker}: {exc}")
+
         try:
             if hist.empty:
-                print(f"No usable data for {self.ticker}")
-                if cached is not None:
-                    print(f"Using stale cached data for {self.ticker}")
-                    self.df = cached
-                    return self.df
-                return None
+                return _fallback(f"No usable data for {self.ticker}")
 
             # Prefer Adjusted Close
             if "Adj Close" in hist.columns:
@@ -97,12 +95,7 @@ class Asset:
             elif "Close" in hist.columns:
                 df = hist[["Close"]].rename(columns={"Close": "AdjClose"})
             else:
-                print(f"No usable price column for {self.ticker}")
-                if cached is not None:
-                    print(f"Using stale cached data for {self.ticker}")
-                    self.df = cached
-                    return self.df
-                return None
+                return _fallback(f"No usable price column for {self.ticker}")
 
             raw_index = hist.index
             if isinstance(raw_index, pd.DatetimeIndex):
@@ -119,19 +112,9 @@ class Asset:
             valid_index = ~pd.isna(df.index)
             df = df.loc[valid_index]
             if df.empty:
-                print(f"No usable data for {self.ticker}")
-                if cached is not None:
-                    print(f"Using stale cached data for {self.ticker}")
-                    self.df = cached
-                    return self.df
-                return None
+                return _fallback(f"No usable data for {self.ticker}")
         except Exception as exc:
-            print(f"No usable data for {self.ticker}: {exc}")
-            if cached is not None:
-                print(f"Using stale cached data for {self.ticker}")
-                self.df = cached
-                return self.df
-            return None
+            return _fallback(f"No usable data for {self.ticker}: {exc}")
 
         self.df = df
         self.cache_manager.save(df, self.ticker)
