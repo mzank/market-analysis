@@ -201,16 +201,22 @@ sp500.plot_asset_stats(
 
 ```python
 from market_analysis import (
-    DataFetcher,
+    CacheManager,
+    DepositRateSeries,
     calculate_daily_interest,
     print_month_starts,
     print_period_summary,
 )
+from market_analysis.config import DEPOSIT_RATE_URL
 
-fetcher = DataFetcher({})
-series = fetcher.load_deposit_rate_series()
+series = DepositRateSeries(
+    url=DEPOSIT_RATE_URL,
+    label="ECB deposit facility rate",
+    cache_manager=CacheManager(),
+)
+series.fetch()
 
-if series is None or series.df is None:
+if series.df is None:
     print("No ECB deposit rate data available.")
 else:
     result = calculate_daily_interest(

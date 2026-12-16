@@ -304,60 +304,31 @@ def test_deposit_rate_series_fetch_normalizes_rows_before_caching() -> None:
     pd.testing.assert_frame_equal(result.reset_index(drop=True), saved_df)
 
 
-def test_get_deposit_rate_series_uses_fetcher_cache_manager() -> None:
-    """DataFetcher creates deposit rate series with its cache manager."""
+def test_datafetcher_uses_injected_cache_manager() -> None:
+    """DataFetcher should use an injected CacheManager for assets."""
     with (
-        patch("market_analysis.datafetcher.Asset"),
-        patch("market_analysis.datafetcher.CacheManager") as MockCacheManager,
+        patch("market_analysis.datafetcher.Asset") as MockAsset,
+        patch("market_analysis.datafetcher.ThreadPoolExecutor") as MockExecutor,
     ):
-        cache_manager = MockCacheManager.return_value
-        fetcher = DataFetcher({"AAA": {"label": "Asset A"}})
+        asset_instance = MagicMock()
+        asset_instance.ticker = "AAA"
+        asset_instance.fetch.return_value = "dataframe"
+        MockAsset.return_value = asset_instance
 
-        series = fetcher.get_deposit_rate_series(url="https://example.test/ecb")
+        mock_executor = MagicMock()
+        MockExecutor.return_value.__enter__.return_value = mock_executor
+        future = MagicMock()
+        future.result.return_value = "dataframe"
+        mock_executor.submit.return_value = future
 
-    assert isinstance(series, DepositRateSeries)
-    assert series.cache_manager is cache_manager
-    assert series.url == "https://example.test/ecb"
-    assert series.label == "ECB deposit facility rate"
+        cache_manager = MagicMock()
+        fetcher = DataFetcher(
+            {"AAA": {"label": "Asset A"}}, cache_manager=cache_manager
+        )
+        result = fetcher.load_assets()
 
-
-def test_load_deposit_rate_series_uses_fetcher_cache() -> None:
-    """DataFetcher convenience method returns fetched deposit rate series."""
-    with (
-        patch("market_analysis.datafetcher.Asset"),
-        patch("market_analysis.datafetcher.CacheManager") as MockCacheManager,
-        patch("market_analysis.datafetcher.DepositRateSeries") as MockSeries,
-    ):
-        cache_manager = MockCacheManager.return_value
-        series = MockSeries.return_value
-        series.fetch.return_value = "df"
-
-        fetcher = DataFetcher({"AAA": {"label": "Asset A"}})
-        result = fetcher.load_deposit_rate_series(url="https://example.test/ecb")
-
-    assert result is series
-    MockSeries.assert_called_once_with(
-        url="https://example.test/ecb",
-        label="ECB deposit facility rate",
-        cache_manager=cache_manager,
-    )
-    series.fetch.assert_called_once_with()
-
-
-def test_load_deposit_rate_series_returns_none_when_unavailable() -> None:
-    """DataFetcher returns None when deposit rate series cannot be fetched."""
-    with (
-        patch("market_analysis.datafetcher.Asset"),
-        patch("market_analysis.datafetcher.CacheManager"),
-        patch("market_analysis.datafetcher.DepositRateSeries") as MockSeries,
-    ):
-        series = MockSeries.return_value
-        series.fetch.return_value = None
-
-        fetcher = DataFetcher({"AAA": {"label": "Asset A"}})
-        result = fetcher.load_deposit_rate_series(url="https://example.test/ecb")
-
-    assert result is None
+    assert result["AAA"] is asset_instance
+    MockAsset.assert_called_once_with("AAA", "Asset A", cache_manager)
 
 
 def test_deposit_rate_series_fetch_returns_none_on_request_error() -> None:

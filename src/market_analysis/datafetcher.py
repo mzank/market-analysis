@@ -1,17 +1,15 @@
 """
-Concurrent asset loading and ECB rate download utilities.
+Concurrent asset loading utilities.
 
 This module defines the DataFetcher class, which creates Asset
 instances and downloads their data in parallel using threads.
-It also provides helpers for loading ECB reference rate data.
 """
 
 from concurrent.futures import ThreadPoolExecutor
 
 from .asset import Asset
 from .cachemanager import CacheManager
-from .config import DEPOSIT_RATE_URL, MAX_WORKERS
-from .deposit_rate import DepositRateSeries
+from .config import MAX_WORKERS
 
 
 class DataFetcher:
@@ -24,7 +22,10 @@ class DataFetcher:
     """
 
     def __init__(
-        self, ticker_config: dict[str, dict[str, str]], max_workers: int = MAX_WORKERS
+        self,
+        ticker_config: dict[str, dict[str, str]],
+        max_workers: int = MAX_WORKERS,
+        cache_manager: CacheManager | None = None,
     ) -> None:
         """
         Initialize the DataFetcher.
@@ -37,11 +38,14 @@ class DataFetcher:
             (e.g., {"^ATX": {"label": "ATX"}}).
         max_workers : int, optional
             Maximum number of threads used for concurrent downloads.
+        cache_manager : CacheManager | None, optional
+            Cache manager used for asset data. A default instance is created
+            when omitted.
         """
 
         self.ticker_config = ticker_config
         self.max_workers = max_workers
-        self.cache_manager = CacheManager()
+        self.cache_manager = cache_manager or CacheManager()
 
     def load_assets(self) -> dict[str, Asset]:
         """
@@ -74,33 +78,3 @@ class DataFetcher:
             for asset in assets
             if futures[asset.ticker].result() is not None
         }
-
-    def get_deposit_rate_series(self, url: str = DEPOSIT_RATE_URL) -> DepositRateSeries:
-        """Create a deposit rate series using this fetcher's cache manager."""
-
-        return DepositRateSeries(
-            url=url,
-            label="ECB deposit facility rate",
-            cache_manager=self.cache_manager,
-        )
-
-    def load_deposit_rate_series(
-        self, url: str = DEPOSIT_RATE_URL
-    ) -> DepositRateSeries | None:
-        """Load the ECB deposit facility rate series using this fetcher's cache.
-
-        Parameters
-        ----------
-        url : str, default DEPOSIT_RATE_URL
-            ECB Data Portal series URL.
-
-        Returns
-        -------
-        DepositRateSeries | None
-            Deposit rate series with loaded data, or None if unavailable.
-        """
-
-        series = self.get_deposit_rate_series(url=url)
-        if series.fetch() is None:
-            return None
-        return series

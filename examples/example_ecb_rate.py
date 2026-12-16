@@ -18,11 +18,13 @@ Output is printed to stdout.
 import pandas as pd
 
 from market_analysis import (
-    DataFetcher,
+    CacheManager,
+    DepositRateSeries,
     calculate_daily_interest,
     print_month_starts,
     print_period_summary,
 )
+from market_analysis.config import DEPOSIT_RATE_URL
 
 
 def print_latest_rate(data: pd.DataFrame) -> None:
@@ -46,9 +48,13 @@ def main() -> None:
     end_date = "2027-04-19"
     withdrawal_amount = 1250.0
 
-    fetcher = DataFetcher({})
-    series = fetcher.load_deposit_rate_series()
-    if series is None or series.df is None:
+    series = DepositRateSeries(
+        url=DEPOSIT_RATE_URL,
+        label="ECB deposit facility rate",
+        cache_manager=CacheManager(),
+    )
+    series.fetch()
+    if series.df is None:
         print("No ECB deposit rate data available.")
         return
 
