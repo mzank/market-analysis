@@ -52,8 +52,10 @@ class Asset:
 
         The method first attempts to load cached data. If no valid or
         fresh cache is available, data is downloaded using yfinance.
-        Exchange-local dates are preserved; timezone information is dropped
-        and dates are normalized to midnight.
+        When a refresh fails but stale cached data exists, the stale
+        cache is returned as a fallback. Exchange-local dates are
+        preserved; timezone information is dropped and dates are
+        normalized to midnight.
 
         Returns
         -------
@@ -64,35 +66,57 @@ class Asset:
 
         # Attempt cache load
         cached = self.cache_manager.load(self.ticker)
-        if cached is not None and self.cache_manager.is_fresh(cached):
+        if cached is not None and self.cache_manager.is_price_data_fresh(cached):
             self.df = cached
             return self.df
 
+        def _fallback(message: str) -> pd.DataFrame | None:
+            print(message)
+            if cached is not None:
+                print(f"Using stale cached data for {self.ticker}")
+                self.df = cached
+                return self.df
+            return None
+
         # Fetch fresh data
         print(f"Downloading data for {self.ticker}")
-        hist = yf.Ticker(self.ticker).history(period="max")
-        if hist.empty:
-            return None
+        try:
+            hist = yf.Ticker(self.ticker).history(period="max")
+        except Exception as exc:
+            return _fallback(f"Failed to download data for {self.ticker}: {exc}")
 
-        # Prefer Adjusted Close
-        if "Adj Close" in hist.columns:
-            df = hist[["Adj Close"]].rename(columns={"Adj Close": "AdjClose"})
-        elif "Close" in hist.columns:
-            df = hist[["Close"]].rename(columns={"Close": "AdjClose"})
-        else:
-            print(f"No usable price column for {self.ticker}")
-            return None
+        try:
+            if hist.empty:
+                return _fallback(f"No usable data for {self.ticker}")
 
-        idx = pd.to_datetime(hist.index)
+            # Prefer Adjusted Close
+            if "Adj Close" in hist.columns:
+                df = hist[["Adj Close"]].rename(columns={"Adj Close": "AdjClose"})
+            elif "Close" in hist.columns:
+                df = hist[["Close"]].rename(columns={"Close": "AdjClose"})
+            else:
+                return _fallback(f"No usable price column for {self.ticker}")
 
-        # Preserve the original exchange dates and remove timezone information
-        if idx.tz is not None:
-            idx = idx.tz_localize(None)
-        idx = idx.normalize()
+            raw_index = hist.index
+            if isinstance(raw_index, pd.DatetimeIndex):
+                idx = raw_index
+            else:
+                idx = pd.to_datetime(raw_index, errors="coerce", format="mixed")
 
-        df.index = idx
+            # Preserve the original exchange dates and remove timezone information
+            if getattr(idx, "tz", None) is not None:
+                idx = idx.tz_localize(None)
+            idx = idx.normalize()
+
+            df.index = idx
+            valid_index = ~pd.isna(df.index)
+            df = df.loc[valid_index]
+            if df.empty:
+                return _fallback(f"No usable data for {self.ticker}")
+        except Exception as exc:
+            return _fallback(f"No usable data for {self.ticker}: {exc}")
+
         self.df = df
-
         self.cache_manager.save(df, self.ticker)
         return self.df
 
@@ -118,17 +142,20 @@ class Asset:
         -------
         pandas.Series | None
             Prepared price series, or None if fewer than two prices are
-            available in the requested period before resampling. After
-            resampling, the returned series may contain fewer observations.
+            available in the requested period, before or after resampling.
 
         Raises
         ------
         TypeError
             If fetch() has not been called or no data is available.
+        ValueError
+            If the frequency is not supported.
         """
 
         if self.df is None:
             raise TypeError(f"No data available for {self.label}. Call fetch() first.")
+
+        self._frequency_spec(frequency)
 
         start = pd.Timestamp(start_date)
         end = pd.Timestamp(end_date)
@@ -140,6 +167,9 @@ class Asset:
 
         if frequency != "D":
             prices = prices.resample(frequency).last()
+
+        if len(prices) < 2:
+            return None
 
         return prices
 
@@ -223,12 +253,18 @@ class Asset:
         -------
         float
             Standard deviation of returns (annualized for daily data).
+
+        Raises
+        ------
+        ValueError
+            If the frequency is not supported.
         """
 
+        annualization_factor = self._annualization_factor(frequency)
         volatility = self._returns(prices).std()
 
         if frequency == "D":
-            return float(volatility * np.sqrt(252))
+            return float(volatility * np.sqrt(annualization_factor))
 
         return float(volatility)
 
@@ -301,8 +337,14 @@ class Asset:
         -------
         float
             Lag-1 autocorrelation, or NaN for fewer than three returns.
+
+        Raises
+        ------
+        ValueError
+            If the frequency is not supported.
         """
 
+        self._frequency_spec(frequency)
         data = prices.resample(frequency).last() if frequency != "D" else prices
         returns = self._returns(data)
 
@@ -357,14 +399,44 @@ class Asset:
         -------
         pandas.Series
             Rolling volatility series.
+
+        Raises
+        ------
+        ValueError
+            If the frequency is not supported.
         """
 
+        annualization_factor = self._annualization_factor(frequency)
         rolling = self._returns(prices).rolling(window).std()
 
         if frequency == "D":
-            return rolling * np.sqrt(252)
+            return rolling * np.sqrt(annualization_factor)
 
         return rolling
+
+    _FREQUENCY_SPECS: dict[str, tuple[float, str, str]] = {
+        "D": (252.0, "day", "days"),
+        "ME": (12.0, "month", "months"),
+        "YE": (1.0, "year", "years"),
+    }
+
+    @classmethod
+    def _frequency_spec(cls, frequency: str) -> tuple[float, str, str]:
+        """Return (annualization_factor, singular_unit, plural_unit) for a frequency."""
+        if frequency not in cls._FREQUENCY_SPECS:
+            raise ValueError(f"Unsupported frequency: {frequency}")
+        return cls._FREQUENCY_SPECS[frequency]
+
+    @classmethod
+    def _annualization_factor(cls, frequency: str) -> float:
+        """Return annualization periods for a supported sampling frequency."""
+        return cls._frequency_spec(frequency)[0]
+
+    @classmethod
+    def _frequency_unit(cls, frequency: str, count: int) -> str:
+        """Return a human-readable observation unit for a frequency code."""
+        _, singular, plural = cls._frequency_spec(frequency)
+        return singular if count == 1 else plural
 
     def calculate_rolling_sharpe(
         self,
@@ -394,7 +466,7 @@ class Asset:
             Rolling Sharpe ratio series.
         """
 
-        rf_period = risk_free_rate / 252 if frequency == "D" else risk_free_rate
+        rf_period = risk_free_rate / self._annualization_factor(frequency)
         rolling_vol = self.calculate_rolling_volatility(prices, window, frequency)
         rolling_mean = self._returns(prices).rolling(window).mean()
 
@@ -409,8 +481,11 @@ class Asset:
         """
         Print summary statistics for the asset within a date range.
 
-        Statistics include total return, CAGR, annualized volatility,
-        maximum drawdown, and autocorrelation (daily, monthly, yearly).
+        Statistics include total return, CAGR, volatility (annualized for
+        daily data), maximum drawdown, and return autocorrelation. Return/
+        risk metrics use the selected resampling frequency; autocorrelations
+        are always reported at daily, monthly, and yearly scales computed
+        from daily prices.
 
         Parameters
         ----------
@@ -421,7 +496,7 @@ class Asset:
             End date of the analysis period. Accepts any pandas-compatible
             datetime input (e.g. str, datetime, date, Timestamp).
         frequency : str, default "D"
-            Resampling frequency (e.g., "D", "ME", "YE").
+            Resampling frequency for return/risk metrics (e.g., "D", "ME", "YE").
 
         Raises
         ------
@@ -446,7 +521,7 @@ class Asset:
         end_price = prices.iloc[-1]
         total_return = self.calculate_total_return(prices)
         cagr = self.calculate_cagr(prices, total_return)
-        vol_annualized = self.calculate_volatility(prices, frequency)
+        volatility = self.calculate_volatility(prices, frequency)
         max_dd = self.calculate_max_drawdown(prices)
         # Autocorrelations are always reported at daily/monthly/yearly
         # frequency, so compute them from the unresampled prices.
@@ -462,9 +537,10 @@ class Asset:
         print(f"End price:   {end_price:.2f}")
         print(f"Total return: {total_return:.2%}")
         print(f"CAGR:         {cagr:.2%}")
-        print(f"Volatility:   {vol_annualized:.2%}")
+        volatility_label = "Annualized volatility" if frequency == "D" else "Volatility"
+        print(f"{volatility_label + ':':<14}{volatility:.2%}")
         print(f"Max drawdown: {max_dd:.2%}")
-        print("Autocorrelation:")
+        print("Autocorrelation (daily prices):")
         print(f"  Daily:   {auto_correlation['daily']:.4f}")
         print(f"  Monthly: {auto_correlation['monthly']:.4f}")
         print(f"  Yearly:  {auto_correlation['yearly']:.4f}")
@@ -504,7 +580,8 @@ class Asset:
         log_price : bool, default False
             If True, uses logarithmic scale for price axis.
         sharpe_window : int, default 126
-            Rolling window size for volatility and Sharpe ratio.
+            Rolling window size, in observations of the selected frequency,
+            for volatility and Sharpe ratio.
         risk_free_rate : float, default 0.0
             Annualized risk-free rate used in Sharpe ratio calculation.
         figsize : tuple[float, float], default (10, 10)
@@ -539,7 +616,7 @@ class Asset:
 
         fig, axes = plt.subplots(5, 1, figsize=figsize, sharex=True)
 
-        # --- Titel ---
+        # --- Title ---
         fig.suptitle(
             f"{self.label} (ticker: {self.ticker}, frequency: {frequency})\n"
             f"{prices.index[0].date()} - {prices.index[-1].date()}",
@@ -568,9 +645,11 @@ class Asset:
         axes[2].yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: f"{y:.0%}"))
         axes[2].grid(True, alpha=0.3)
 
+        window_unit = self._frequency_unit(frequency, sharpe_window)
+
         # --- Rolling volatility ---
         axes[3].plot(rolling_vol.index, rolling_vol, color="purple")
-        axes[3].set_title(f"Rolling volatility ({sharpe_window} days)")
+        axes[3].set_title(f"Rolling volatility ({sharpe_window} {window_unit})")
         axes[3].yaxis.set_major_formatter(plt.FuncFormatter(lambda y, _: f"{y:.0%}"))
         axes[3].grid(True, alpha=0.3)
 
@@ -578,7 +657,7 @@ class Asset:
         axes[4].plot(rolling_sharpe.index, rolling_sharpe, color="green")
         axes[4].axhline(0, color="black", lw=1)
         axes[4].set_title(
-            f"Rolling sharpe ratio ({sharpe_window} days, "
+            f"Rolling sharpe ratio ({sharpe_window} {window_unit}, "
             f"risk free rate {risk_free_rate*100} % p.a.)"
         )
         axes[4].grid(True, alpha=0.3)

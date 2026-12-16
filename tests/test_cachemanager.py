@@ -52,7 +52,7 @@ def test_get_cache_path(cache_manager: CacheManager) -> None:
 def test_is_fresh_with_recent_data(
     cache_manager: CacheManager, sample_df: pd.DataFrame
 ) -> None:
-    assert cache_manager.is_fresh(sample_df) is True
+    assert cache_manager.is_price_data_fresh(sample_df) is True
 
 
 def test_is_fresh_with_old_data(cache_manager: CacheManager) -> None:
@@ -60,12 +60,12 @@ def test_is_fresh_with_old_data(cache_manager: CacheManager) -> None:
     index = pd.bdate_range(start=old_date - pd.tseries.offsets.BDay(4), periods=5)
     df = pd.DataFrame({"Close": range(5)}, index=index)
 
-    assert cache_manager.is_fresh(df) is False
+    assert cache_manager.is_price_data_fresh(df) is False
 
 
 def test_is_fresh_empty_dataframe(cache_manager: CacheManager) -> None:
     df = pd.DataFrame()
-    assert cache_manager.is_fresh(df) is False
+    assert cache_manager.is_price_data_fresh(df) is False
 
 
 def test_save_and_load_valid_schema(
@@ -112,3 +112,42 @@ def test_load_handles_corrupted_file(cache_manager: CacheManager) -> None:
     loaded = cache_manager.load(ticker)
 
     assert loaded is None
+
+
+def test_is_file_fresh_missing_file(cache_manager: CacheManager) -> None:
+    assert cache_manager.is_cache_file_fresh("DOES_NOT_EXIST", max_age_days=1) is False
+
+
+def test_is_file_fresh_with_recent_file(
+    cache_manager: CacheManager, sample_df: pd.DataFrame
+) -> None:
+    cache_manager.save(sample_df, "ECB_RATES")
+
+    assert cache_manager.is_cache_file_fresh("ECB_RATES", max_age_days=1) is True
+
+
+def test_is_file_fresh_with_stale_file(
+    cache_manager: CacheManager, sample_df: pd.DataFrame
+) -> None:
+    cache_manager.save(sample_df, "ECB_RATES_STALE")
+    path = cache_manager.get_cache_path("ECB_RATES_STALE")
+    old_time = (pd.Timestamp.now() - pd.Timedelta(days=2)).timestamp()
+    os.utime(path, (old_time, old_time))
+
+    assert cache_manager.is_cache_file_fresh("ECB_RATES_STALE", max_age_days=1) is False
+
+
+def test_save_and_load_non_ticker_cache_key(cache_manager: CacheManager) -> None:
+    df = pd.DataFrame(
+        {
+            "TIME_PERIOD": pd.to_datetime(["2024-01-01", "2024-01-02"]),
+            "OBS_VALUE": [4.0, 3.75],
+        }
+    )
+
+    cache_manager.save(df, "ecb_deposit_facility_rate")
+    loaded = cache_manager.load("ecb_deposit_facility_rate")
+
+    assert loaded is not None
+    pd.testing.assert_frame_equal(loaded.reset_index(drop=True), df)
+    assert loaded.attrs.get("schema_version") == "test_schema"

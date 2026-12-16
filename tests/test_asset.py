@@ -163,7 +163,7 @@ class TestFetch:
         self, mock_cache_manager: MagicMock, sample_prices: pd.DataFrame
     ) -> None:
         mock_cache_manager.load.return_value = sample_prices
-        mock_cache_manager.is_fresh.return_value = True
+        mock_cache_manager.is_price_data_fresh.return_value = True
 
         asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
         df = asset.fetch()
@@ -171,7 +171,7 @@ class TestFetch:
         assert df is not None
         pd.testing.assert_frame_equal(df, sample_prices)
         mock_cache_manager.load.assert_called_once_with("TEST")
-        mock_cache_manager.is_fresh.assert_called_once_with(sample_prices)
+        mock_cache_manager.is_price_data_fresh.assert_called_once_with(sample_prices)
         mock_cache_manager.save.assert_not_called()
 
     def test_fetch_stale_cache_downloads(
@@ -181,7 +181,7 @@ class TestFetch:
         sample_prices: pd.DataFrame,
     ) -> None:
         mock_cache_manager.load.return_value = sample_prices
-        mock_cache_manager.is_fresh.return_value = False
+        mock_cache_manager.is_price_data_fresh.return_value = False
 
         mock_hist = sample_prices.copy()
         mock_hist.columns = pd.Index(["Adj Close"])
@@ -214,6 +214,53 @@ class TestFetch:
         asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
         assert asset.fetch() is None
 
+    def test_fetch_falls_back_to_stale_cache_on_download_error(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        mock_cache_manager: MagicMock,
+        sample_prices: pd.DataFrame,
+    ) -> None:
+        mock_cache_manager.load.return_value = sample_prices
+        mock_cache_manager.is_price_data_fresh.return_value = False
+
+        mock_ticker = Mock()
+        mock_ticker.history.side_effect = RuntimeError("network down")
+
+        monkeypatch.setattr(
+            "market_analysis.asset.yf.Ticker",
+            lambda ticker: mock_ticker,
+        )
+
+        asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
+        df = asset.fetch()
+
+        assert df is sample_prices
+        assert asset.df is sample_prices
+        mock_cache_manager.save.assert_not_called()
+
+    def test_fetch_falls_back_to_stale_cache_on_empty_download(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        mock_cache_manager: MagicMock,
+        sample_prices: pd.DataFrame,
+    ) -> None:
+        mock_cache_manager.load.return_value = sample_prices
+        mock_cache_manager.is_price_data_fresh.return_value = False
+
+        mock_ticker = Mock()
+        mock_ticker.history.return_value = pd.DataFrame()
+
+        monkeypatch.setattr(
+            "market_analysis.asset.yf.Ticker",
+            lambda ticker: mock_ticker,
+        )
+
+        asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
+        df = asset.fetch()
+
+        assert df is sample_prices
+        mock_cache_manager.save.assert_not_called()
+
     def test_fetch_no_price_columns(
         self, monkeypatch: pytest.MonkeyPatch, mock_cache_manager: MagicMock
     ) -> None:
@@ -228,6 +275,33 @@ class TestFetch:
 
         asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
         assert asset.fetch() is None
+
+    def test_fetch_falls_back_to_stale_cache_on_malformed_data(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        mock_cache_manager: MagicMock,
+        sample_prices: pd.DataFrame,
+    ) -> None:
+        mock_cache_manager.load.return_value = sample_prices
+        mock_cache_manager.is_price_data_fresh.return_value = False
+
+        mock_hist = pd.DataFrame(
+            {"Adj Close": [1, 2, 3]}, index=["bad-date", "also-bad", "nope"]
+        )
+        mock_ticker = Mock()
+        mock_ticker.history.return_value = mock_hist
+
+        monkeypatch.setattr(
+            "market_analysis.asset.yf.Ticker",
+            lambda ticker: mock_ticker,
+        )
+
+        asset = Asset("TEST", "Test Asset", mock_cache_manager)  # type: ignore
+        df = asset.fetch()
+
+        assert df is sample_prices
+        assert asset.df is sample_prices
+        mock_cache_manager.save.assert_not_called()
 
 
 # ---------------------------------------------------------------------
@@ -286,11 +360,12 @@ class TestPrintStats:
         self,
         asset_factory: Callable[[pd.DataFrame | None], Asset],
         capsys: pytest.CaptureFixture[str],
-        sample_prices: pd.DataFrame,
         frequency: str,
     ) -> None:
-        asset = asset_factory(sample_prices)
-        asset.print_asset_stats("2020-01-01", "2020-01-05", frequency=frequency)
+        dates = pd.to_datetime(["2020-01-01", "2020-01-02", "2021-01-01", "2021-01-02"])
+        prices = pd.Series([100.0, 105.0, 110.0, 115.0], index=dates)
+        asset = asset_factory(pd.DataFrame({"AdjClose": prices}))
+        asset.print_asset_stats("2020-01-01", "2021-01-02", frequency=frequency)
 
         assert f"Frequency: {frequency}" in capsys.readouterr().out
 
@@ -298,13 +373,16 @@ class TestPrintStats:
         self,
         asset_factory: Callable[[pd.DataFrame | None], Asset],
         capsys: pytest.CaptureFixture[str],
-        sample_prices: pd.DataFrame,
     ) -> None:
-        asset = asset_factory(sample_prices)
+        dates = pd.to_datetime(
+            ["2020-01-01", "2020-01-02", "2020-01-03", "2021-01-01", "2021-01-02"]
+        )
+        prices = pd.Series([100.0, 110.0, 99.0, 108.9, 98.01], index=dates)
+        asset = asset_factory(pd.DataFrame({"AdjClose": prices}))
 
         asset.print_asset_stats(
             "2020-01-01",
-            "2020-01-05",
+            "2021-01-02",
             frequency="YE",
         )
 
@@ -469,16 +547,17 @@ class TestPlotStats:
         self,
         asset_factory: Callable[[pd.DataFrame | None], Asset],
         monkeypatch: pytest.MonkeyPatch,
-        sample_prices: pd.DataFrame,
     ) -> None:
-        asset = asset_factory(sample_prices)
+        dates = pd.to_datetime(["2020-01-01", "2020-01-02", "2020-02-01", "2020-02-02"])
+        prices = pd.Series([100.0, 105.0, 110.0, 115.0], index=dates)
+        asset = asset_factory(pd.DataFrame({"AdjClose": prices}))
 
         monkeypatch.setattr("matplotlib.pyplot.close", Mock())
         monkeypatch.setattr("matplotlib.pyplot.show", Mock())
 
         asset.plot_asset_stats(
             "2020-01-01",
-            "2020-01-05",
+            "2020-02-02",
             frequency="ME",
             sharpe_window=2,
             risk_free_rate=0.01,
@@ -506,9 +585,14 @@ class TestCalculationMethods:
         )
 
         resampled = asset._prepare_prices("2020-01-01", "2020-01-05", "ME")
+        assert resampled is None
+
+        dates = pd.to_datetime(["2020-01-01", "2020-01-02", "2020-02-01", "2020-02-02"])
+        prices = pd.Series([100.0, 105.0, 110.0, 115.0], index=dates)
+        asset = asset_factory(pd.DataFrame({"AdjClose": prices}))
+        resampled = asset._prepare_prices("2020-01-01", "2020-02-02", "ME")
         assert resampled is not None
-        assert len(resampled) == 1
-        assert resampled.iloc[0] == pytest.approx(110.0)
+        assert list(resampled) == [105.0, 115.0]
 
     def test_prepare_prices_insufficient_and_missing_data(
         self, asset_factory: Callable[[pd.DataFrame | None], Asset]
@@ -663,8 +747,20 @@ class TestCalculationMethods:
         prices = pd.Series([100.0, 105.0, 102.0, 108.0, 110.0, 115.0], index=dates)
         returns = prices.pct_change().dropna()
 
-        result = asset.calculate_rolling_sharpe(prices, 2, 0.01, "ME")
-        expected = (returns.rolling(2).mean() - 0.01) / returns.rolling(2).std()
+        result = asset.calculate_rolling_sharpe(prices, 2, 0.12, "ME")
+        expected = (returns.rolling(2).mean() - 0.12 / 12) / returns.rolling(2).std()
+        pd.testing.assert_series_equal(result, expected)
+
+    def test_rolling_sharpe_yearly_annualization(
+        self, asset_factory: Callable[[pd.DataFrame | None], Asset]
+    ) -> None:
+        asset = asset_factory(None)
+        dates = pd.date_range("2018-12-31", periods=4, freq="YE")
+        prices = pd.Series([100.0, 110.0, 121.0, 133.1], index=dates)
+        returns = prices.pct_change().dropna()
+
+        result = asset.calculate_rolling_sharpe(prices, 2, 0.03, "YE")
+        expected = (returns.rolling(2).mean() - 0.03) / returns.rolling(2).std()
         pd.testing.assert_series_equal(result, expected)
 
     def test_rolling_sharpe_daily_annualization(

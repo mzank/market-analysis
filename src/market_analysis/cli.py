@@ -47,11 +47,13 @@ def main() -> None:
     fetcher = DataFetcher(ticker_config)
     assets = fetcher.load_assets()
 
+    frequency = "D"
     for asset in assets.values():
-        asset.print_asset_stats(args.start, args.end, frequency="ME")
+        asset.print_asset_stats(args.start, args.end, frequency=frequency)
         asset.plot_asset_stats(
             start_date=args.start,
             end_date=args.end,
+            frequency=frequency,
             log_price=True,
             sharpe_window=126,
             risk_free_rate=0.02,

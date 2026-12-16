@@ -1,6 +1,8 @@
 # Market Analysis Documentation
 
-Welcome to the documentation for **market-analysis**, a financial asset analysis and correlation toolkit.
+Welcome to the documentation for **market-analysis**, a financial asset and ECB deposit-rate analysis toolkit.
+
+It covers historical asset analysis (download, cache, performance metrics, charts) and ECB deposit facility workflows (rate loading and accrued-interest calculation).
 
 ```{toctree}
 :maxdepth: 2

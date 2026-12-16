@@ -5,11 +5,11 @@
 ![Pytest](https://img.shields.io/badge/tests-pytest-blue)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://mzank.github.io/market-analysis/)
 
-Financial asset analysis and correlation toolkit for Python.
+Financial asset and ECB deposit-rate analysis toolkit for Python.
 
  **Documentation:** https://mzank.github.io/market-analysis/
 
-`market-analysis` allows you to download historical price data, cache it locally, compute performance statistics, and generate multi-panel financial charts suitable for analysis and reporting.
+`market-analysis` allows you to download historical price data, cache it locally, compute performance statistics, and generate multi-panel financial charts suitable for analysis and reporting. It also supports loading ECB deposit facility rates and calculating accrued deposit interest.
 
 ---
 
@@ -33,6 +33,7 @@ Financial asset analysis and correlation toolkit for Python.
 ## Features
 
 - Download historical data via Yahoo Finance (`yfinance`)
+- Download ECB deposit facility rates (ECB Data Portal) with local caching
 - Local Parquet-based caching
 - Performance metrics:
   - Total return
@@ -40,6 +41,10 @@ Financial asset analysis and correlation toolkit for Python.
   - Volatility
   - Maximum drawdown
   - Autocorrelation
+- Deposit interest calculation:
+  - Daily accrued interest
+  - Monthly crediting with tax
+  - Optional monthly withdrawals
 - Multi-panel asset visualization
 - Concurrent data fetching
 
@@ -56,10 +61,18 @@ The caching behavior is controlled by constants in `src/market_analysis/config.p
 | Setting          | Default Value     | Description                                           |
 | ---------------- | ----------------- | ----------------------------------------------------- |
 | `CACHE_DIR`      | `"cache_history"` | Directory where cached data is stored.                |
-| `CACHE_MAX_AGE`  | `1`               | Max lag of newest data behind the last business day.  |
+| `CACHE_MAX_AGE`  | `1`               | Max lag/age in days before cached data is refreshed.  |
 | `SCHEMA_VERSION` | `"1.0"`           | Version of the cached data schema.                    |
 | `PARQUET_ENGINE` | `"pyarrow"`       | Engine used for storing Parquet files.                |
 | `MAX_WORKERS`    | `6`               | Maximum number of parallel threads for fetching data. |
+
+ECB deposit-rate settings:
+
+| Setting            | Default                                           | Description                          |
+| ------------------ | ------------------------------------------------- | ------------------------------------ |
+| `DEPOSIT_RATE_URL` | ECB Data Portal `FM.D.U2.EUR.4F.KR.DFR.LEV`      | ECB deposit facility rate series URL |
+| `REQUEST_TIMEOUT`  | `30.0`                                            | HTTP timeout in seconds              |
+| `ECB_CACHE_NAME`   | `"ecb_deposit_facility_rate"`                     | Cache key base for ECB data          |
 
 *Note:* `MAX_WORKERS` controls the maximum number of concurrent threads when fetching data from Yahoo Finance, improving speed for multiple assets.
 
@@ -75,7 +88,7 @@ This directory is created automatically in your working directory if it does not
 
 ### Cache Duration
 
-Freshness is based on the data itself, not the cache file's modification time. Cached data is reused while its newest observation is no more than `CACHE_MAX_AGE` (1 day by default) behind the most recent business day; otherwise it is refreshed on the next request.
+Cached data is reused while it is within `CACHE_MAX_AGE` (1 day by default); otherwise it is refreshed on the next request. Asset price freshness is based on the newest cached observation relative to the latest business day, while ECB deposit-rate freshness is based on cache file age.
 
 ### Disabling Cache
 
@@ -184,6 +197,42 @@ sp500.plot_asset_stats(
 )
 ```
 
+## ECB Deposit Rate Example
+
+```python
+from market_analysis import (
+    CacheManager,
+    DepositRateSeries,
+    calculate_daily_interest,
+    print_month_starts,
+    print_period_summary,
+)
+from market_analysis.config import DEPOSIT_RATE_URL
+
+series = DepositRateSeries(
+    url=DEPOSIT_RATE_URL,
+    label="ECB deposit facility rate",
+    cache_manager=CacheManager(),
+)
+series.fetch()
+
+if series.df is None:
+    print("No ECB deposit rate data available.")
+else:
+    result = calculate_daily_interest(
+        principal=67_500.0,
+        data=series.df,
+        start_date="2022-08-06",
+        end_date="2027-04-19",
+        withdrawal_amount=1250.0,
+    )
+
+    print_month_starts(result)
+    print_period_summary(result)
+```
+
+See `examples/example_ecb_rate.py` for a complete runnable script.
+
 ## Frequency Parameter
 
 Several functions such as `print_asset_stats()` and `plot_asset_stats()` accept a `frequency` parameter to control the resampling interval used for return and risk calculations.
@@ -232,11 +281,14 @@ market-analysis/
 │       └── tests.yml
 │
 ├── docs/
+│   ├── apidocs/
+│   │   └── index.rst
 │   ├── conf.py
 │   ├── functionality.md
 │   └── index.md
 │
 ├── examples/
+│   ├── example_ecb_rate.py
 │   └── example_sp500_vs_bitcoin.py
 │
 ├── src/
@@ -247,6 +299,7 @@ market-analysis/
 │       ├── cli.py
 │       ├── config.py
 │       ├── datafetcher.py
+│       ├── deposit_rate.py
 │       ├── py.typed
 │       └── utils.py
 │
@@ -255,6 +308,7 @@ market-analysis/
 │   ├── test_cachemanager.py
 │   ├── test_cli.py
 │   ├── test_datafetcher.py
+│   ├── test_deposit_rate.py
 │   ├── test_utils.py
 │   └── test_version.py
 │

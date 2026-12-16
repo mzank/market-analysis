@@ -22,7 +22,10 @@ class DataFetcher:
     """
 
     def __init__(
-        self, ticker_config: dict[str, dict[str, str]], max_workers: int = MAX_WORKERS
+        self,
+        ticker_config: dict[str, dict[str, str]],
+        max_workers: int = MAX_WORKERS,
+        cache_manager: CacheManager | None = None,
     ) -> None:
         """
         Initialize the DataFetcher.
@@ -35,11 +38,14 @@ class DataFetcher:
             (e.g., {"^ATX": {"label": "ATX"}}).
         max_workers : int, optional
             Maximum number of threads used for concurrent downloads.
+        cache_manager : CacheManager | None, optional
+            Cache manager used for asset data. A default instance is created
+            when omitted.
         """
 
         self.ticker_config = ticker_config
         self.max_workers = max_workers
-        self.cache_manager = CacheManager()
+        self.cache_manager = cache_manager or CacheManager()
 
     def load_assets(self) -> dict[str, Asset]:
         """
@@ -62,20 +68,13 @@ class DataFetcher:
             for ticker, cfg in self.ticker_config.items()
         ]
 
-        assets_by_ticker = {asset.ticker: asset for asset in assets}
-
         # Fetch concurrently
         with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
             futures = {asset.ticker: executor.submit(asset.fetch) for asset in assets}
 
         # Assemble results in ticker_config order
-        results: dict[str, Asset] = {}
-        for ticker in self.ticker_config:
-            future = futures.get(ticker)
-            if future is None:
-                continue
-            df = future.result()
-            if df is not None:
-                results[ticker] = assets_by_ticker[ticker]
-
-        return results
+        return {
+            asset.ticker: asset
+            for asset in assets
+            if futures[asset.ticker].result() is not None
+        }

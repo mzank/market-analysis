@@ -6,6 +6,6 @@ authors:
     given-names: Marco
 title: "market-analysis"
 # Keep in sync with pyproject.toml (enforced by tests/test_version.py).
-version: 0.1.0
+version: 0.2.0
 license: Apache-2.0
 repository-code: https://github.com/mzank/market-analysis

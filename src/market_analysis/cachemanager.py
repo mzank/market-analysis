@@ -7,6 +7,7 @@ versioning.
 """
 
 import os
+import time
 
 import pandas as pd
 
@@ -18,7 +19,13 @@ class CacheManager:
     Manage local caching of historical price data.
 
     The CacheManager handles reading, writing, validating freshness,
-    and maintaining schema version consistency for cached datasets.
+    and maintaining schema version compatibility for cached datasets.
+
+    Notes
+    -----
+    ``cache_dir`` and ``schema_version`` are per-instance settings.
+    Freshness thresholds and parquet I/O use module-level config
+    constants (``CACHE_MAX_AGE``, ``PARQUET_ENGINE``) as a global policy.
     """
 
     def __init__(
@@ -33,20 +40,26 @@ class CacheManager:
             Directory where cached files are stored.
         schema_version : str
             Version string used to validate cached file compatibility.
+
+        Notes
+        -----
+        Only cache location and schema version are configured per instance.
+        Cache freshness and parquet engine behavior are controlled globally
+        via ``market_analysis.config``.
         """
 
         self.cache_dir = cache_dir
         self.schema_version = schema_version
         os.makedirs(self.cache_dir, exist_ok=True)
 
-    def get_cache_path(self, ticker: str) -> str:
+    def get_cache_path(self, name: str) -> str:
         """
-        Return the full cache file path for a ticker.
+        Return the full cache file path for a cache entry.
 
         Parameters
         ----------
-        ticker : str
-            Asset ticker symbol.
+        name : str
+            Cache key (e.g. a ticker symbol or dataset name).
 
         Returns
         -------
@@ -54,14 +67,17 @@ class CacheManager:
             Absolute path to the corresponding Parquet file.
         """
 
-        return os.path.join(self.cache_dir, f"{ticker}.parquet")
+        return os.path.join(self.cache_dir, f"{name}.parquet")
 
-    def is_fresh(self, df: pd.DataFrame) -> bool:
+    def is_price_data_fresh(self, df: pd.DataFrame) -> bool:
         """
-        Determine whether cached data is sufficiently recent.
+        Determine whether cached price data is current by observation date.
 
         Freshness is determined by comparing the most recent date
-        in the dataset to the latest business day.
+        in the dataset to the latest business day. The allowed lag uses
+        the global ``CACHE_MAX_AGE`` policy from ``market_analysis.config``.
+        Use this for market price series; for file-age freshness use
+        :meth:`is_cache_file_fresh`.
 
         Parameters
         ----------
@@ -83,17 +99,47 @@ class CacheManager:
         age = (ref_day - youngest_date).days
         return age <= CACHE_MAX_AGE
 
-    def load(self, ticker: str) -> pd.DataFrame | None:
+    def is_cache_file_fresh(self, name: str, max_age_days: int = CACHE_MAX_AGE) -> bool:
         """
-        Load cached data for a ticker if available and valid.
+        Determine whether a cache file is recent enough by modification time.
+
+        This is a generic file-age freshness check for cached datasets that do
+        not use the price-series business-day freshness policy. The default
+        max age follows the global ``CACHE_MAX_AGE`` policy from
+        ``market_analysis.config``. Use :meth:`is_price_data_fresh` for market
+        price observations.
+
+        Parameters
+        ----------
+        name : str
+            Cache key (e.g. a ticker symbol or dataset name).
+        max_age_days : int, default CACHE_MAX_AGE
+            Maximum allowed age of the cache file in days.
+
+        Returns
+        -------
+        bool
+            True if the cache file exists and is within the age limit.
+        """
+
+        path = self.get_cache_path(name)
+        if not os.path.exists(path):
+            return False
+
+        age_days = (time.time() - os.path.getmtime(path)) / 86400
+        return age_days <= max_age_days
+
+    def load(self, name: str) -> pd.DataFrame | None:
+        """
+        Load cached data for a cache entry if available and valid.
 
         A cache entry is considered valid if the file exists, can be read,
         and matches the expected schema version.
 
         Parameters
         ----------
-        ticker : str
-            Asset ticker symbol.
+        name : str
+            Cache key (e.g. a ticker symbol or dataset name).
 
         Returns
         -------
@@ -101,19 +147,19 @@ class CacheManager:
             Cached data if valid, otherwise None.
         """
 
-        path = self.get_cache_path(ticker)
+        path = self.get_cache_path(name)
         if os.path.exists(path):
             try:
                 df = pd.read_parquet(path, engine=PARQUET_ENGINE)
                 if df.attrs.get("schema_version") == self.schema_version:
                     return df
             except Exception:
-                print(f"Cache corrupted for {ticker}, refetching.")
+                print(f"Cache corrupted for {name}, refetching.")
         return None
 
-    def save(self, df: pd.DataFrame, ticker: str) -> None:
+    def save(self, df: pd.DataFrame, name: str) -> None:
         """
-        Save price data to the cache.
+        Save a DataFrame to the cache.
 
         The schema version is stored in the DataFrame metadata to ensure
         compatibility with future versions.
@@ -121,15 +167,16 @@ class CacheManager:
         Parameters
         ----------
         df : pandas.DataFrame
-            Price data to store.
-        ticker : str
-            Asset ticker symbol.
+            Data to store.
+        name : str
+            Cache key (e.g. a ticker symbol or dataset name).
 
         Returns
         -------
         None
         """
 
-        df.attrs["schema_version"] = self.schema_version
-        path = self.get_cache_path(ticker)
-        df.to_parquet(path, engine=PARQUET_ENGINE)
+        to_save = df.copy(deep=False)
+        to_save.attrs = {**df.attrs, "schema_version": self.schema_version}
+        path = self.get_cache_path(name)
+        to_save.to_parquet(path, engine=PARQUET_ENGINE)
