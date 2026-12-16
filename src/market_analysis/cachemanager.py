@@ -19,7 +19,13 @@ class CacheManager:
     Manage local caching of historical price data.
 
     The CacheManager handles reading, writing, validating freshness,
-    and maintaining schema version consistency for cached datasets.
+    and maintaining schema version compatibility for cached datasets.
+
+    Notes
+    -----
+    ``cache_dir`` and ``schema_version`` are per-instance settings.
+    Freshness thresholds and parquet I/O use module-level config
+    constants (``CACHE_MAX_AGE``, ``PARQUET_ENGINE``) as a global policy.
     """
 
     def __init__(
@@ -34,6 +40,12 @@ class CacheManager:
             Directory where cached files are stored.
         schema_version : str
             Version string used to validate cached file compatibility.
+
+        Notes
+        -----
+        Only cache location and schema version are configured per instance.
+        Cache freshness and parquet engine behavior are controlled globally
+        via ``market_analysis.config``.
         """
 
         self.cache_dir = cache_dir
@@ -62,8 +74,9 @@ class CacheManager:
         Determine whether cached price data is current by observation date.
 
         Freshness is determined by comparing the most recent date
-        in the dataset to the latest business day. Use this for
-        market price series; for file-age freshness use
+        in the dataset to the latest business day. The allowed lag uses
+        the global ``CACHE_MAX_AGE`` policy from ``market_analysis.config``.
+        Use this for market price series; for file-age freshness use
         :meth:`is_cache_file_fresh`.
 
         Parameters
@@ -91,8 +104,10 @@ class CacheManager:
         Determine whether a cache file is recent enough by modification time.
 
         This is a generic file-age freshness check for cached datasets that do
-        not use the price-series business-day freshness policy. Use
-        :meth:`is_price_data_fresh` for market price observations.
+        not use the price-series business-day freshness policy. The default
+        max age follows the global ``CACHE_MAX_AGE`` policy from
+        ``market_analysis.config``. Use :meth:`is_price_data_fresh` for market
+        price observations.
 
         Parameters
         ----------
