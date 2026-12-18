@@ -13,6 +13,7 @@ permissions:
 
 concurrency:
   group: pypi-release
+  queue: max
   cancel-in-progress: false
 
 jobs:
@@ -52,6 +53,8 @@ jobs:
         env:
           PACKAGE_NAME: ${{ env.PACKAGE_NAME }}
         run: |
+          set -euo pipefail
+
           tmp_body="$(mktemp)"
           trap 'rm -f "$tmp_body"' EXIT
 
@@ -67,11 +70,18 @@ jobs:
 
           case "$http_code" in
             200)
-              latest_previous_version="$(
+              stable_versions="$(
                 jq -r '.releases // {} | keys_unsorted[] | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' "$tmp_body" \
-                  | sort -V \
-                  | tail -n 1
+                  | sort -V
               )"
+
+              if [ -z "$stable_versions" ]; then
+                echo "Package ${PACKAGE_NAME} exists on PyPI but has no stable X.Y.Z releases."
+                echo "Refusing to treat this as a first publication."
+                exit 1
+              fi
+
+              latest_previous_version="$(printf '%s\n' "$stable_versions" | tail -n 1)"
               ;;
             404)
               echo "Package ${PACKAGE_NAME} not found on PyPI (HTTP 404). Treating as first publication."
@@ -83,11 +93,6 @@ jobs:
               exit 1
               ;;
           esac
-
-          if [ -z "$latest_previous_version" ] || [ "$latest_previous_version" = "null" ]; then
-            echo "No stable release found on PyPI. Treating latest version as 0.0.0."
-            latest_previous_version="0.0.0"
-          fi
 
           echo "Latest stable version on PyPI: $latest_previous_version"
           echo "latest_previous_version=$latest_previous_version" >> "$GITHUB_ENV"
@@ -116,10 +121,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install build dependencies
+      - name: Install build and test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install build
+          python -m pip install -e . build pytest
+
+      - name: Run version consistency test
+        run: python -m pytest tests/test_version.py -q
 
       - name: Check project version
         env:
@@ -191,10 +199,19 @@ jobs:
 
       - name: Verify downloaded artifacts
         run: |
-          if [ -z "$(find dist -mindepth 1 -maxdepth 1 -print -quit)" ]; then
-            echo "No distribution files found in dist/"
+          set -euo pipefail
+
+          if ! find dist -maxdepth 1 -type f -name '*.whl' -print -quit | grep -q .; then
+            echo "Wheel distribution missing."
             exit 1
           fi
+
+          if ! find dist -maxdepth 1 -type f -name '*.tar.gz' -print -quit | grep -q .; then
+            echo "Source distribution missing."
+            exit 1
+          fi
+
+          echo "Both wheel and source distributions are present."
 
       - name: Publish distribution to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
@@ -220,10 +237,19 @@ jobs:
 
       - name: Verify downloaded artifacts
         run: |
-          if [ -z "$(find dist -mindepth 1 -maxdepth 1 -print -quit)" ]; then
-            echo "No distribution files found in dist/"
+          set -euo pipefail
+
+          if ! find dist -maxdepth 1 -type f -name '*.whl' -print -quit | grep -q .; then
+            echo "Wheel distribution missing."
             exit 1
           fi
+
+          if ! find dist -maxdepth 1 -type f -name '*.tar.gz' -print -quit | grep -q .; then
+            echo "Source distribution missing."
+            exit 1
+          fi
+
+          echo "Both wheel and source distributions are present."
 
       - name: Create GitHub Release
         env:
