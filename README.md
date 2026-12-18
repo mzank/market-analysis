@@ -149,6 +149,7 @@ marketecbanalysis --tickers "^GSPC" "BTC-USD" "GC=F" --start 2015-01-01
 | `--tickers` | One or more asset tickers           |
 | `--start`   | Start date (YYYY-MM-DD)             |
 | `--end`     | End date (optional, default: today) |
+| `--version` | Print the version and exit          |
 
 ### Output
 
@@ -172,6 +173,10 @@ marketecbanalysis --tickers "^GSPC" "^ATX" "BTC-USD" --start 2018-01-01
 With end date:
 ```bash
 marketecbanalysis --tickers "^GSPC" --start 2010-01-01 --end 2020-01-01
+```
+Print the installed version (no data is downloaded):
+```bash
+marketecbanalysis --version
 ```
 
 ---

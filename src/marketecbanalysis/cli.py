@@ -3,11 +3,13 @@ Command-line interface for the marketecbanalysis project.
 
 This module provides a CLI entry point that allows users to fetch
 asset data and compute summary statistics over a specified date range.
+It also supports printing the installed package version with ``--version``.
 """
 
 import argparse
 from datetime import datetime
 
+from . import __version__
 from .datafetcher import DataFetcher
 
 
@@ -24,6 +26,13 @@ def main() -> None:
     """
 
     parser = argparse.ArgumentParser(description="Market Analysis Tool")
+
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+        help="Print the package version and exit",
+    )
 
     parser.add_argument(
         "--tickers",

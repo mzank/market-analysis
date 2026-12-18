@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pytest
 
-from marketecbanalysis import cli, deposit_rate
+from marketecbanalysis import __version__, cli, deposit_rate
 
 
 @pytest.fixture
@@ -95,6 +95,23 @@ def test_cli_execution_with_required_arguments(
         risk_free_rate=0.02,
         save_path="Stats_TEST.pdf",
     )
+
+
+def test_cli_version_prints_version_and_skips_data_loading(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    mock_datafetcher: tuple[MagicMock, MagicMock, MagicMock],
+) -> None:
+    """--version prints the installed version without requiring other options."""
+
+    monkeypatch.setattr(sys, "argv", ["marketecbanalysis", "--version"])
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli.main()
+
+    assert exc_info.value.code == 0
+    assert capsys.readouterr().out == f"marketecbanalysis {__version__}\n"
+    mock_datafetcher[0].assert_not_called()
 
 
 def test_cli_default_end_date(
