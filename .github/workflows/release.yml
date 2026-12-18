@@ -11,6 +11,10 @@ env:
 permissions:
   contents: read
 
+concurrency:
+  group: pypi-release
+  cancel-in-progress: false
+
 jobs:
   details:
     runs-on: ubuntu-latest
@@ -168,6 +172,7 @@ jobs:
         with:
           name: dist
           path: dist/
+          if-no-files-found: error
 
   pypi_publish:
     name: Upload release to PyPI
@@ -183,6 +188,13 @@ jobs:
         with:
           name: dist
           path: dist/
+
+      - name: Verify downloaded artifacts
+        run: |
+          if [ -z "$(find dist -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+            echo "No distribution files found in dist/"
+            exit 1
+          fi
 
       - name: Publish distribution to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
@@ -206,14 +218,48 @@ jobs:
           name: dist
           path: dist/
 
+      - name: Verify downloaded artifacts
+        run: |
+          if [ -z "$(find dist -mindepth 1 -maxdepth 1 -print -quit)" ]; then
+            echo "No distribution files found in dist/"
+            exit 1
+          fi
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ needs.details.outputs.tag_name }}
         run: |
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            echo "Release $TAG_NAME already exists; uploading artifacts."
-            gh release upload "$TAG_NAME" dist/* --clobber
-          else
-            gh release create "$TAG_NAME" dist/* --title "$TAG_NAME" --generate-notes
+          set +e
+          release_response="$(
+            gh api --include --silent \
+              "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG_NAME}" 2>&1
+          )"
+          release_lookup_status=$?
+          set -e
+
+          http_status="$(
+            printf '%s\n' "$release_response" \
+              | awk '$1 ~ /^HTTP\// { code = $2 } END { gsub(/\r/, "", code); print code }'
+          )"
+
+          if [ -z "$http_status" ]; then
+            echo "Failed to determine whether release ${TAG_NAME} exists (exit ${release_lookup_status}):"
+            printf '%s\n' "$release_response"
+            exit 1
           fi
+
+          case "$http_status" in
+            200)
+              echo "Release $TAG_NAME already exists; uploading artifacts."
+              gh release upload "$TAG_NAME" dist/* --clobber
+              ;;
+            404)
+              gh release create "$TAG_NAME" dist/* --title "$TAG_NAME" --generate-notes
+              ;;
+            *)
+              echo "Failed to check release ${TAG_NAME} (HTTP ${http_status}):"
+              printf '%s\n' "$release_response"
+              exit 1
+              ;;
+          esac
