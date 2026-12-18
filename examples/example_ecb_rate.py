@@ -1,7 +1,7 @@
 """
 Example script: ECB deposit facility interest calculation.
 
-This example demonstrates how to use the ``market-analysis`` package
+This example demonstrates how to use the ``marketecbanalysis`` package
 to load ECB deposit facility rate data, compute accrued interest over
 a configured period, and print interest summaries.
 
@@ -17,14 +17,14 @@ Output is printed to stdout.
 
 import pandas as pd
 
-from market_analysis import (
+from marketecbanalysis import (
     CacheManager,
     DepositRateSeries,
     calculate_daily_interest,
     print_month_starts,
     print_period_summary,
 )
-from market_analysis.config import DEPOSIT_RATE_URL
+from marketecbanalysis.config import DEPOSIT_RATE_URL
 
 
 def print_latest_rate(data: pd.DataFrame) -> None:

@@ -1,5 +1,5 @@
 """
-market_analysis
+marketecbanalysis
 
 A Python toolkit for downloading, caching, and analyzing financial market data.
 
@@ -41,6 +41,6 @@ __all__ = [
 
 try:
     # The version is defined once, in pyproject.toml.
-    __version__ = version("market-analysis")
+    __version__ = version("marketecbanalysis")
 except PackageNotFoundError:  # running from an uninstalled source checkout
     __version__ = "0.0.0"

@@ -1,5 +1,5 @@
 """
-Configuration constants for the market_analysis project.
+Configuration constants for the marketecbanalysis project.
 
 This module centralizes cache settings, schema versioning,
 parallelization parameters, and storage configuration.

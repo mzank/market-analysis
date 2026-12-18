@@ -1,5 +1,5 @@
 """
-Command-line interface for the market_analysis project.
+Command-line interface for the marketecbanalysis project.
 
 This module provides a CLI entry point that allows users to fetch
 asset data and compute summary statistics over a specified date range.

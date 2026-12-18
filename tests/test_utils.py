@@ -1,5 +1,5 @@
 """
-Unit tests for the ``market_analysis.utils`` module.
+Unit tests for the ``marketecbanalysis.utils`` module.
 
 This module contains pytest-based tests for the ``safe_filename``
 utility function. The tests verify correct handling of special
@@ -10,7 +10,7 @@ filesystems.
 
 import pytest
 
-from market_analysis.utils import safe_filename
+from marketecbanalysis.utils import safe_filename
 
 
 def test_removes_special_characters() -> None:

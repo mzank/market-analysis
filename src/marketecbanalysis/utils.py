@@ -1,5 +1,5 @@
 """
-Utility helper functions for the market_analysis project.
+Utility helper functions for the marketecbanalysis project.
 
 This module provides small reusable helpers, such as filename
 sanitization for safe file saving across operating systems.

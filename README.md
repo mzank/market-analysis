@@ -1,15 +1,15 @@
-# market-analysis
+# marketecbanalysis
 
 ![Python](https://img.shields.io/badge/python-3.12+-blue)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 ![Pytest](https://img.shields.io/badge/tests-pytest-blue)
-[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://mzank.github.io/market-analysis/)
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-blue)](https://mzank.github.io/marketecbanalysis/)
 
 Financial asset and ECB deposit-rate analysis toolkit for Python.
 
- **Documentation:** https://mzank.github.io/market-analysis/
+ **Documentation:** https://mzank.github.io/marketecbanalysis/
 
-`market-analysis` allows you to download historical price data, cache it locally, compute performance statistics, and generate multi-panel financial charts suitable for analysis and reporting. It also supports loading ECB deposit facility rates and calculating accrued deposit interest.
+`marketecbanalysis` allows you to download historical price data, cache it locally, compute performance statistics, and generate multi-panel financial charts suitable for analysis and reporting. It also supports loading ECB deposit facility rates and calculating accrued deposit interest.
 
 ---
 
@@ -56,7 +56,7 @@ The project uses a local caching mechanism to avoid redundant downloads and impr
 
 ### Cache Settings
 
-The caching behavior is controlled by constants in `src/market_analysis/config.py`:
+The caching behavior is controlled by constants in `src/marketecbanalysis/config.py`:
 
 | Setting          | Default Value     | Description                                           |
 | ---------------- | ----------------- | ----------------------------------------------------- |
@@ -110,11 +110,19 @@ rm -rf cache_history/
 
 ## Installation
 
+### Install from PyPI
+
+```bash
+pip install marketecbanalysis
+```
+
+This installs the latest published release and its runtime dependencies. Python 3.12 or newer is required.
+
 ### Install from source
 
 ```bash
-git clone https://github.com/mzank/market-analysis.git
-cd market-analysis
+git clone https://github.com/mzank/marketecbanalysis.git
+cd marketecbanalysis
 pip install -e .
 ```
 
@@ -131,7 +139,7 @@ pip install -e .[dev]
 The CLI downloads data, prints performance statistics per asset, and saves a multi-panel PDF chart to the current working directory. After installation, the CLI command is available:
 
 ```bash
-market-analysis --tickers "^GSPC" "BTC-USD" "GC=F" --start 2015-01-01
+marketecbanalysis --tickers "^GSPC" "BTC-USD" "GC=F" --start 2015-01-01
 ```
 
 ### Parameters
@@ -146,7 +154,7 @@ market-analysis --tickers "^GSPC" "BTC-USD" "GC=F" --start 2015-01-01
 
 For each successfully loaded asset the CLI:
 
-- prints the summary statistics at monthly frequency (`"ME"`), and
+- prints the summary statistics at daily frequency (`"D"`), and
 - saves a five-panel chart based on daily data to `Stats_<ticker>.pdf` (for example `Stats_GSPC.pdf` for `^GSPC`) in the current working directory.
 
 The saved chart uses a logarithmic price scale, a 126-period rolling window, and a 2% annual risk-free rate. These settings are fixed; use the Python API below to customize frequency, scaling, and rolling parameters.
@@ -155,15 +163,15 @@ The saved chart uses a logarithmic price scale, a 126-period rolling window, and
 
 Single asset:
 ```bash
-market-analysis --tickers "^GSPC" --start 2020-01-01
+marketecbanalysis --tickers "^GSPC" --start 2020-01-01
 ```
 Multiple assets:
 ```bash
-market-analysis --tickers "^GSPC" "^ATX" "BTC-USD" --start 2018-01-01
+marketecbanalysis --tickers "^GSPC" "^ATX" "BTC-USD" --start 2018-01-01
 ```
 With end date:
 ```bash
-market-analysis --tickers "^GSPC" --start 2010-01-01 --end 2020-01-01
+marketecbanalysis --tickers "^GSPC" --start 2010-01-01 --end 2020-01-01
 ```
 
 ---
@@ -171,7 +179,7 @@ market-analysis --tickers "^GSPC" --start 2010-01-01 --end 2020-01-01
 ## Python API Example
 
 ```python
-from market_analysis import DataFetcher
+from marketecbanalysis import DataFetcher
 
 ticker_config = {
     "^GSPC": {"label": "S&P 500"},
@@ -200,14 +208,14 @@ sp500.plot_asset_stats(
 ## ECB Deposit Rate Example
 
 ```python
-from market_analysis import (
+from marketecbanalysis import (
     CacheManager,
     DepositRateSeries,
     calculate_daily_interest,
     print_month_starts,
     print_period_summary,
 )
-from market_analysis.config import DEPOSIT_RATE_URL
+from marketecbanalysis.config import DEPOSIT_RATE_URL
 
 series = DepositRateSeries(
     url=DEPOSIT_RATE_URL,
@@ -271,13 +279,14 @@ The visualization includes the following panels. Plots can be displayed or saved
 ## Project Structure
 
 ```text
-market-analysis/
+marketecbanalysis/
 │
 ├── .gitignore
 ├── .github/
 │   └── workflows/
 │       ├── docs.yml
 │       ├── pre-commit.yml
+│       ├── release.yml
 │       └── tests.yml
 │
 ├── docs/
@@ -292,7 +301,7 @@ market-analysis/
 │   └── example_sp500_vs_bitcoin.py
 │
 ├── src/
-│   └── market_analysis/
+│   └── marketecbanalysis/
 │       ├── __init__.py
 │       ├── asset.py
 │       ├── cachemanager.py
@@ -322,7 +331,7 @@ market-analysis/
 
 ## Documentation
 
-**Online docs:** https://mzank.github.io/market-analysis/
+**Online docs:** https://mzank.github.io/marketecbanalysis/
 
 The project documentation is built using Sphinx and `autodoc2`.
 
@@ -398,7 +407,7 @@ pytest
 
 Run with coverage:
 ```bash
-pytest --cov=market_analysis --cov-report=term-missing
+pytest --cov=marketecbanalysis --cov-report=term-missing
 ```
 
 ### Continuous Integration (CI)
@@ -409,6 +418,20 @@ On every push and pull request to the `main` branch, the following checks are pe
 3. **Docs:** The documentation is built and validated.
 
 On pushes to `main`, the documentation is also automatically deployed to GitHub Pages.
+
+### Releases
+
+Pushing a tag in the form `vX.Y.Z` (for example, `v0.2.0`) triggers `.github/workflows/release.yml`. The workflow uses a concurrency group with `queue: max` (and `cancel-in-progress: false`) to process release runs sequentially.
+
+Before publishing, it:
+- verifies the tag is greater than the latest stable release on PyPI
+- checks that `pyproject.toml` and `CITATION.cff` versions match the tag
+- runs the version-consistency test (`tests/test_version.py`)
+- builds source and wheel distributions
+- validates distributions with `twine check dist/*`
+- verifies downloaded artifacts include both a wheel (`*.whl`) and source distribution (`*.tar.gz`) before publish/release steps
+
+It then publishes the distributions to PyPI with trusted publishing and creates or updates the GitHub Release for the tag.
 
 ---
 

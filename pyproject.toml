@@ -1,14 +1,36 @@
 [build-system]
-requires = ["setuptools>=65", "wheel"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "market-analysis"
+name = "marketecbanalysis"
 version = "0.2.0"
 description = "Financial asset and ECB deposit-rate analysis toolkit"
+readme = "README.md"
 authors = [{ name = "Marco Zank" }]
 requires-python = ">=3.12"
-license = {file = "LICENSE"}
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = [
+    "finance",
+    "market-data",
+    "yfinance",
+    "ecb",
+    "deposit-rate",
+    "interest",
+    "asset-analysis",
+    "pandas",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Financial :: Investment",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
 
 dependencies = [
     "pandas>=2.0",
@@ -16,11 +38,19 @@ dependencies = [
     "matplotlib>=3.7",
     "yfinance>=0.2",
     "pyarrow>=14.0",
-    "requests>=2.31"
+    "requests>=2.31",
 ]
 
+[project.urls]
+Homepage = "https://github.com/mzank/marketecbanalysis"
+Repository = "https://github.com/mzank/marketecbanalysis"
+Documentation = "https://mzank.github.io/marketecbanalysis"
+Issues = "https://github.com/mzank/marketecbanalysis/issues"
+Changelog = "https://github.com/mzank/marketecbanalysis/releases"
+License = "https://github.com/mzank/marketecbanalysis/blob/main/LICENSE"
+
 [project.scripts]
-market-analysis = "market_analysis.cli:main"
+marketecbanalysis = "marketecbanalysis.cli:main"
 
 [project.optional-dependencies]
 dev = [
@@ -33,7 +63,6 @@ dev = [
     "pylint<4",
     "mypy",
     "pandas-stubs",
-    "types-setuptools",
     "types-requests",
     "pytest",
     "pytest-cov"
@@ -53,10 +82,9 @@ addopts = "-ra -q"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-include-package-data = true
 
 [tool.setuptools.package-data]
-market_analysis = ["py.typed"]
+marketecbanalysis = ["py.typed"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -68,7 +96,7 @@ target-version = ["py312"]
 [tool.isort]
 profile = "black"
 line_length = 88
-known_first_party = ["market_analysis"]
+known_first_party = ["marketecbanalysis"]
 src_paths = ["src"]
 
 [tool.flake8]
@@ -76,16 +104,16 @@ max-line-length = 100
 extend-ignore = ["E203", "W503"]
 exclude = [".venv", "build", "dist", ".mypy_cache"]
 
-[tool.pylint.MASTER]
+[tool.pylint.main]
 ignore = [".venv", "build", "dist"]
 
-[tool.pylint.messages_control]
+[tool.pylint."messages control"]
 disable = [
-  "C0301",
-  "R0903",
+    "C0301",
+    "R0903",
 ]
 
-[tool.pylint.BASIC]
+[tool.pylint.basic]
 good-names = ["i", "j", "k", "x", "y", "z", "df"]
 
 [tool.mypy]

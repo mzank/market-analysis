@@ -1,0 +1,291 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+env:
+  PACKAGE_NAME: "marketecbanalysis"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-release
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  details:
+    runs-on: ubuntu-latest
+    outputs:
+      new_version: ${{ steps.release.outputs.new_version }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Extract tag details
+        id: release
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "${{ github.ref_type }}" != "tag" ]; then
+            echo "No tag found"
+            exit 1
+          fi
+
+          if ! printf '%s' "$TAG_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Unsupported tag format: $TAG_NAME. Expected vX.Y.Z, e.g. v0.2.0"
+            exit 1
+          fi
+
+          NEW_VERSION=${TAG_NAME#v}
+
+          echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "Version is $NEW_VERSION"
+          echo "Tag name is $TAG_NAME"
+
+  check_pypi:
+    needs: details
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch information from PyPI
+        env:
+          PACKAGE_NAME: ${{ env.PACKAGE_NAME }}
+        run: |
+          set -euo pipefail
+
+          tmp_body="$(mktemp)"
+          trap 'rm -f "$tmp_body"' EXIT
+
+          http_code="$(
+            curl --silent --show-error --location \
+              --output "$tmp_body" \
+              --write-out '%{http_code}' \
+              "https://pypi.org/pypi/${PACKAGE_NAME}/json"
+          )" || {
+            echo "Failed to query PyPI for ${PACKAGE_NAME}"
+            exit 1
+          }
+
+          case "$http_code" in
+            200)
+              stable_versions="$(
+                jq -r '.releases // {} | keys_unsorted[] | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' "$tmp_body" \
+                  | sort -V
+              )"
+
+              if [ -z "$stable_versions" ]; then
+                echo "Package ${PACKAGE_NAME} exists on PyPI but has no stable X.Y.Z releases."
+                echo "Refusing to treat this as a first publication."
+                exit 1
+              fi
+
+              latest_previous_version="$(printf '%s\n' "$stable_versions" | tail -n 1)"
+              ;;
+            404)
+              echo "Package ${PACKAGE_NAME} not found on PyPI (HTTP 404). Treating as first publication."
+              latest_previous_version="0.0.0"
+              ;;
+            *)
+              echo "Unexpected response from PyPI (HTTP ${http_code}) for ${PACKAGE_NAME}:"
+              cat "$tmp_body"
+              exit 1
+              ;;
+          esac
+
+          echo "Latest stable version on PyPI: $latest_previous_version"
+          echo "latest_previous_version=$latest_previous_version" >> "$GITHUB_ENV"
+
+      - name: Compare versions and exit if not newer
+        env:
+          NEW_VERSION: ${{ needs.details.outputs.new_version }}
+        run: |
+          LATEST_VERSION=$latest_previous_version
+          if [ "$(printf '%s\n' "$LATEST_VERSION" "$NEW_VERSION" | sort -rV | head -n 1)" != "$NEW_VERSION" ] || [ "$NEW_VERSION" = "$LATEST_VERSION" ]; then
+            echo "The new version $NEW_VERSION is not greater than the latest version $LATEST_VERSION on PyPI."
+            exit 1
+          fi
+          echo "The new version $NEW_VERSION is greater than the latest version $LATEST_VERSION on PyPI."
+
+  setup_and_build:
+    needs: [details, check_pypi]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install build and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e . build pytest
+
+      - name: Run version consistency test
+        run: python -m pytest tests/test_version.py -q
+
+      - name: Check project version
+        env:
+          NEW_VERSION: ${{ needs.details.outputs.new_version }}
+        run: |
+          PROJECT_VERSION=$(python - <<'PY'
+          import tomllib
+
+          with open("pyproject.toml", "rb") as file:
+              print(tomllib.load(file)["project"]["version"])
+          PY
+          )
+          if [ "$PROJECT_VERSION" != "$NEW_VERSION" ]; then
+            echo "pyproject.toml version $PROJECT_VERSION does not match tag version $NEW_VERSION"
+            exit 1
+          fi
+          echo "Project version matches tag version $NEW_VERSION"
+
+      - name: Check CITATION version
+        env:
+          NEW_VERSION: ${{ needs.details.outputs.new_version }}
+        run: |
+          CITATION_VERSION=$(python - <<'PY'
+          import re
+          from pathlib import Path
+
+          citation = Path("CITATION.cff").read_text(encoding="utf-8")
+          match = re.search(r"^version:\s*(\S+)\s*$", citation, flags=re.MULTILINE)
+          if match is None:
+              raise SystemExit("CITATION.cff does not contain a version")
+          print(match.group(1))
+          PY
+          )
+          if [ "$CITATION_VERSION" != "$NEW_VERSION" ]; then
+            echo "CITATION.cff version $CITATION_VERSION does not match tag version $NEW_VERSION"
+            exit 1
+          fi
+          echo "CITATION version matches tag version $NEW_VERSION"
+
+      - name: Build source and wheel distribution
+        run: python -m build
+
+      - name: Validate distributions
+        run: |
+          python -m pip install --upgrade twine
+          python -m twine check dist/*
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi_publish:
+    name: Upload release to PyPI
+    needs: [setup_and_build, details]
+    runs-on: ubuntu-latest
+    environment:
+      name: release
+    permissions:
+      id-token: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Verify downloaded artifacts
+        run: |
+          set -euo pipefail
+
+          if ! find dist -maxdepth 1 -type f -name '*.whl' -print -quit | grep -q .; then
+            echo "Wheel distribution missing."
+            exit 1
+          fi
+
+          if ! find dist -maxdepth 1 -type f -name '*.tar.gz' -print -quit | grep -q .; then
+            echo "Source distribution missing."
+            exit 1
+          fi
+
+          echo "Both wheel and source distributions are present."
+
+      - name: Publish distribution to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+
+  github_release:
+    name: Create GitHub Release
+    needs: [setup_and_build, pypi_publish, details]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - name: Verify downloaded artifacts
+        run: |
+          set -euo pipefail
+
+          if ! find dist -maxdepth 1 -type f -name '*.whl' -print -quit | grep -q .; then
+            echo "Wheel distribution missing."
+            exit 1
+          fi
+
+          if ! find dist -maxdepth 1 -type f -name '*.tar.gz' -print -quit | grep -q .; then
+            echo "Source distribution missing."
+            exit 1
+          fi
+
+          echo "Both wheel and source distributions are present."
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ needs.details.outputs.tag_name }}
+        run: |
+          set +e
+          release_response="$(
+            gh api --include --silent \
+              "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG_NAME}" 2>&1
+          )"
+          release_lookup_status=$?
+          set -e
+
+          http_status="$(
+            printf '%s\n' "$release_response" \
+              | awk '$1 ~ /^HTTP\// { code = $2 } END { gsub(/\r/, "", code); print code }'
+          )"
+
+          if [ -z "$http_status" ]; then
+            echo "Failed to determine whether release ${TAG_NAME} exists (exit ${release_lookup_status}):"
+            printf '%s\n' "$release_response"
+            exit 1
+          fi
+
+          case "$http_status" in
+            200)
+              echo "Release $TAG_NAME already exists; uploading artifacts."
+              gh release upload "$TAG_NAME" dist/* --clobber
+              ;;
+            404)
+              gh release create "$TAG_NAME" dist/* --title "$TAG_NAME" --generate-notes
+              ;;
+            *)
+              echo "Failed to check release ${TAG_NAME} (HTTP ${http_status}):"
+              printf '%s\n' "$release_response"
+              exit 1
+              ;;
+          esac

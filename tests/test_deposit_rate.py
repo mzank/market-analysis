@@ -9,7 +9,7 @@ output schema, and input validation.
 import pandas as pd
 import pytest
 
-from market_analysis.deposit_rate import calculate_daily_interest
+from marketecbanalysis.deposit_rate import calculate_daily_interest
 
 
 def _rate_df(rows: list[tuple[str, float | str]]) -> pd.DataFrame:
