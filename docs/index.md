@@ -1,4 +1,4 @@
-# Market Analysis Documentation
+# Market ECB Analysis Documentation
 
 Welcome to the documentation for **marketecbanalysis**, a financial asset and ECB deposit-rate analysis toolkit.
 
