@@ -5,7 +5,7 @@ authors:
   - family-names: Zank
     given-names: Marco
 title: "market-analysis"
-# Keep in sync with pyproject.toml (enforced by tests/test_version.py).
+# Keep in sync with pyproject.toml (enforced by tests/test_version.py and .github/workflows/release.yml).
 version: 0.2.0
 license: Apache-2.0
 repository-code: https://github.com/mzank/market-analysis
