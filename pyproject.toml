@@ -6,9 +6,31 @@ build-backend = "setuptools.build_meta"
 name = "market-analysis"
 version = "0.2.0"
 description = "Financial asset and ECB deposit-rate analysis toolkit"
+readme = "README.md"
 authors = [{ name = "Marco Zank" }]
 requires-python = ">=3.12"
 license = {file = "LICENSE"}
+keywords = [
+    "finance",
+    "market-data",
+    "yfinance",
+    "ecb",
+    "deposit-rate",
+    "interest",
+    "asset-analysis",
+    "pandas",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Office/Business :: Financial :: Investment",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
 
 dependencies = [
     "pandas>=2.0",
@@ -18,6 +40,13 @@ dependencies = [
     "pyarrow>=14.0",
     "requests>=2.31"
 ]
+
+[project.urls]
+Homepage = "https://github.com/mzank/market-analysis"
+Repository = "https://github.com/mzank/market-analysis"
+Issues = "https://github.com/mzank/market-analysis/issues"
+Changelog = "https://github.com/mzank/market-analysis/releases"
+License = "https://github.com/mzank/market-analysis/blob/main/LICENSE"
 
 [project.scripts]
 market-analysis = "market_analysis.cli:main"
