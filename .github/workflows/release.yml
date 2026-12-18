@@ -8,6 +8,9 @@ on:
 env:
   PACKAGE_NAME: "market-analysis"
 
+permissions:
+  contents: read
+
 jobs:
   details:
     runs-on: ubuntu-latest
@@ -101,6 +104,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -153,6 +158,11 @@ jobs:
       - name: Build source and wheel distribution
         run: python -m build
 
+      - name: Validate distributions
+        run: |
+          python -m pip install --upgrade twine
+          python -m twine check dist/*
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -188,6 +198,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Download artifacts
         uses: actions/download-artifact@v8
