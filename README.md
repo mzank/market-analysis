@@ -110,6 +110,14 @@ rm -rf cache_history/
 
 ## Installation
 
+### Install from PyPI
+
+```bash
+pip install market-analysis
+```
+
+This installs the latest published release and its runtime dependencies. Python 3.12 or newer is required.
+
 ### Install from source
 
 ```bash
@@ -146,7 +154,7 @@ market-analysis --tickers "^GSPC" "BTC-USD" "GC=F" --start 2015-01-01
 
 For each successfully loaded asset the CLI:
 
-- prints the summary statistics at monthly frequency (`"ME"`), and
+- prints the summary statistics at daily frequency (`"D"`), and
 - saves a five-panel chart based on daily data to `Stats_<ticker>.pdf` (for example `Stats_GSPC.pdf` for `^GSPC`) in the current working directory.
 
 The saved chart uses a logarithmic price scale, a 126-period rolling window, and a 2% annual risk-free rate. These settings are fixed; use the Python API below to customize frequency, scaling, and rolling parameters.
@@ -278,6 +286,7 @@ market-analysis/
 │   └── workflows/
 │       ├── docs.yml
 │       ├── pre-commit.yml
+│       ├── release.yml
 │       └── tests.yml
 │
 ├── docs/
@@ -409,6 +418,20 @@ On every push and pull request to the `main` branch, the following checks are pe
 3. **Docs:** The documentation is built and validated.
 
 On pushes to `main`, the documentation is also automatically deployed to GitHub Pages.
+
+### Releases
+
+Pushing a tag in the form `vX.Y.Z` (for example, `v0.2.0`) triggers `.github/workflows/release.yml`. The workflow uses a concurrency group with `queue: max` (and `cancel-in-progress: false`) to process release runs sequentially.
+
+Before publishing, it:
+- verifies the tag is greater than the latest stable release on PyPI
+- checks that `pyproject.toml` and `CITATION.cff` versions match the tag
+- runs the version-consistency test (`tests/test_version.py`)
+- builds source and wheel distributions
+- validates distributions with `twine check dist/*`
+- verifies downloaded artifacts include both a wheel (`*.whl`) and source distribution (`*.tar.gz`) before publish/release steps
+
+It then publishes the distributions to PyPI with trusted publishing and creates or updates the GitHub Release for the tag.
 
 ---
 
