@@ -16,8 +16,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from market_analysis.datafetcher import DataFetcher
-from market_analysis.deposit_rate import DepositRateSeries
+from marketecbanalysis.datafetcher import DataFetcher
+from marketecbanalysis.deposit_rate import DepositRateSeries
 
 
 @pytest.fixture
@@ -35,9 +35,9 @@ def test_load_assets_successful_fetches(
     """All assets return data and should be included in results."""
 
     with (
-        patch("market_analysis.datafetcher.Asset") as MockAsset,
-        patch("market_analysis.datafetcher.CacheManager"),
-        patch("market_analysis.datafetcher.ThreadPoolExecutor") as MockExecutor,
+        patch("marketecbanalysis.datafetcher.Asset") as MockAsset,
+        patch("marketecbanalysis.datafetcher.CacheManager"),
+        patch("marketecbanalysis.datafetcher.ThreadPoolExecutor") as MockExecutor,
     ):
 
         # mock Asset instances
@@ -77,9 +77,9 @@ def test_load_assets_partial_failure(ticker_config: dict[str, dict[str, str]]) -
     """Assets returning None should not appear in results."""
 
     with (
-        patch("market_analysis.datafetcher.Asset") as MockAsset,
-        patch("market_analysis.datafetcher.CacheManager"),
-        patch("market_analysis.datafetcher.ThreadPoolExecutor") as MockExecutor,
+        patch("marketecbanalysis.datafetcher.Asset") as MockAsset,
+        patch("marketecbanalysis.datafetcher.CacheManager"),
+        patch("marketecbanalysis.datafetcher.ThreadPoolExecutor") as MockExecutor,
     ):
 
         mock_assets = []
@@ -118,9 +118,9 @@ def test_max_workers_passed_to_executor(
     """Ensure max_workers is passed to ThreadPoolExecutor."""
 
     with (
-        patch("market_analysis.datafetcher.Asset"),
-        patch("market_analysis.datafetcher.CacheManager"),
-        patch("market_analysis.datafetcher.ThreadPoolExecutor") as MockExecutor,
+        patch("marketecbanalysis.datafetcher.Asset"),
+        patch("marketecbanalysis.datafetcher.CacheManager"),
+        patch("marketecbanalysis.datafetcher.ThreadPoolExecutor") as MockExecutor,
     ):
 
         mock_executor = MagicMock()
@@ -140,9 +140,9 @@ def test_empty_ticker_config() -> None:
     """Empty ticker config should return empty dict."""
 
     with (
-        patch("market_analysis.datafetcher.Asset"),
-        patch("market_analysis.datafetcher.CacheManager"),
-        patch("market_analysis.datafetcher.ThreadPoolExecutor"),
+        patch("marketecbanalysis.datafetcher.Asset"),
+        patch("marketecbanalysis.datafetcher.CacheManager"),
+        patch("marketecbanalysis.datafetcher.ThreadPoolExecutor"),
     ):
 
         fetcher = DataFetcher({})
@@ -168,7 +168,7 @@ def test_deposit_rate_series_fetch_downloads_and_caches() -> None:
     )
 
     with patch(
-        "market_analysis.deposit_rate.requests.get", return_value=response
+        "marketecbanalysis.deposit_rate.requests.get", return_value=response
     ) as mock_get:
         result = series.fetch()
 
@@ -199,7 +199,7 @@ def test_deposit_rate_series_fetch_uses_fresh_cache() -> None:
         cache_manager=cache_manager,
     )
 
-    with patch("market_analysis.deposit_rate.requests.get") as mock_get:
+    with patch("marketecbanalysis.deposit_rate.requests.get") as mock_get:
         result = series.fetch()
 
     assert result is cached_df
@@ -228,7 +228,7 @@ def test_deposit_rate_series_fetch_refetches_stale_cache() -> None:
     )
 
     with patch(
-        "market_analysis.deposit_rate.requests.get", return_value=response
+        "marketecbanalysis.deposit_rate.requests.get", return_value=response
     ) as mock_get:
         result = series.fetch()
 
@@ -248,7 +248,7 @@ def test_deposit_rate_series_uses_url_specific_cache_key() -> None:
     response.text = "TIME_PERIOD,OBS_VALUE\n2024-01-01,4.0\n"
     response.raise_for_status = MagicMock()
 
-    with patch("market_analysis.deposit_rate.requests.get", return_value=response):
+    with patch("marketecbanalysis.deposit_rate.requests.get", return_value=response):
         DepositRateSeries(
             url="https://example.test/a",
             label="ECB deposit facility rate",
@@ -289,7 +289,7 @@ def test_deposit_rate_series_fetch_normalizes_rows_before_caching() -> None:
         cache_manager=cache_manager,
     )
 
-    with patch("market_analysis.deposit_rate.requests.get", return_value=response):
+    with patch("marketecbanalysis.deposit_rate.requests.get", return_value=response):
         result = series.fetch()
 
     assert result is not None
@@ -307,8 +307,8 @@ def test_deposit_rate_series_fetch_normalizes_rows_before_caching() -> None:
 def test_datafetcher_uses_injected_cache_manager() -> None:
     """DataFetcher should use an injected CacheManager for assets."""
     with (
-        patch("market_analysis.datafetcher.Asset") as MockAsset,
-        patch("market_analysis.datafetcher.ThreadPoolExecutor") as MockExecutor,
+        patch("marketecbanalysis.datafetcher.Asset") as MockAsset,
+        patch("marketecbanalysis.datafetcher.ThreadPoolExecutor") as MockExecutor,
     ):
         asset_instance = MagicMock()
         asset_instance.ticker = "AAA"
@@ -345,7 +345,7 @@ def test_deposit_rate_series_fetch_returns_none_on_request_error() -> None:
     )
 
     with patch(
-        "market_analysis.deposit_rate.requests.get",
+        "marketecbanalysis.deposit_rate.requests.get",
         side_effect=requests.RequestException("network down"),
     ):
         result = series.fetch()
@@ -370,7 +370,7 @@ def test_deposit_rate_series_fetch_returns_none_on_http_status_error() -> None:
         cache_manager=cache_manager,
     )
 
-    with patch("market_analysis.deposit_rate.requests.get", return_value=response):
+    with patch("marketecbanalysis.deposit_rate.requests.get", return_value=response):
         result = series.fetch()
 
     assert result is None
@@ -392,9 +392,9 @@ def test_deposit_rate_series_fetch_returns_none_on_csv_parse_error() -> None:
     )
 
     with (
-        patch("market_analysis.deposit_rate.requests.get", return_value=response),
+        patch("marketecbanalysis.deposit_rate.requests.get", return_value=response),
         patch(
-            "market_analysis.deposit_rate.pd.read_csv", side_effect=ValueError("bad")
+            "marketecbanalysis.deposit_rate.pd.read_csv", side_effect=ValueError("bad")
         ),
     ):
         result = series.fetch()
@@ -427,7 +427,7 @@ def test_deposit_rate_series_fetch_returns_none_for_empty_or_missing_time_period
         cache_manager=cache_manager,
     )
 
-    with patch("market_analysis.deposit_rate.requests.get", return_value=response):
+    with patch("marketecbanalysis.deposit_rate.requests.get", return_value=response):
         result = series.fetch()
 
     assert result is None
@@ -448,7 +448,7 @@ def test_deposit_rate_series_fetch_returns_none_when_all_time_periods_invalid() 
         cache_manager=cache_manager,
     )
 
-    with patch("market_analysis.deposit_rate.requests.get", return_value=response):
+    with patch("marketecbanalysis.deposit_rate.requests.get", return_value=response):
         result = series.fetch()
 
     assert result is None
@@ -470,7 +470,7 @@ def test_deposit_rate_series_fetch_falls_back_to_stale_cache_on_request_error() 
     )
 
     with patch(
-        "market_analysis.deposit_rate.requests.get",
+        "marketecbanalysis.deposit_rate.requests.get",
         side_effect=requests.RequestException("timeout"),
     ):
         result = series.fetch()

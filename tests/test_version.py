@@ -11,18 +11,18 @@ import runpy
 from importlib.metadata import version
 from pathlib import Path
 
-import market_analysis
+import marketecbanalysis
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_package_version_matches_distribution_metadata() -> None:
-    assert market_analysis.__version__ == version("market-analysis")
+    assert marketecbanalysis.__version__ == version("marketecbanalysis")
 
 
 def test_docs_release_matches_package_version() -> None:
     conf = runpy.run_path(str(REPO_ROOT / "docs" / "conf.py"))
-    assert conf["release"] == market_analysis.__version__
+    assert conf["release"] == marketecbanalysis.__version__
 
 
 def test_docs_config_does_not_shadow_sphinx_version() -> None:
@@ -34,4 +34,4 @@ def test_citation_version_matches_package_version() -> None:
     citation = (REPO_ROOT / "CITATION.cff").read_text(encoding="utf-8")
     match = re.search(r"^version:\s*(\S+)\s*$", citation, flags=re.MULTILINE)
     assert match is not None
-    assert match.group(1) == market_analysis.__version__
+    assert match.group(1) == marketecbanalysis.__version__

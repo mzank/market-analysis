@@ -1,7 +1,7 @@
 """
 Example script: S&P 500 vs. Bitcoin analysis.
 
-This example demonstrates how to use the ``market-analysis`` package
+This example demonstrates how to use the ``marketecbanalysis`` package
 to download historical price data for the S&P 500 and Bitcoin,
 compute performance statistics, and generate multi-panel performance
 charts.
@@ -26,7 +26,7 @@ Output files are saved as:
     Stats_<Asset Label>.pdf
 """
 
-from market_analysis import DataFetcher
+from marketecbanalysis import DataFetcher
 
 
 def main() -> None:

@@ -1,5 +1,5 @@
 """
-Tests for the market_analysis CLI module.
+Tests for the marketecbanalysis CLI module.
 
 This module verifies that the command-line interface correctly parses
 arguments, initializes the DataFetcher, loads assets, and invokes
@@ -13,7 +13,7 @@ from unittest.mock import MagicMock
 import pandas as pd
 import pytest
 
-from market_analysis import cli, deposit_rate
+from marketecbanalysis import cli, deposit_rate
 
 
 @pytest.fixture
@@ -59,7 +59,7 @@ def test_cli_execution_with_required_arguments(
     mock_fetcher_class, mock_fetcher_instance, mock_asset = mock_datafetcher
 
     test_args = [
-        "market-analysis",
+        "marketecbanalysis",
         "--tickers",
         "TEST",
         "--start",
@@ -108,7 +108,7 @@ def test_cli_default_end_date(
     mock_fetcher_class, mock_fetcher_instance, mock_asset = mock_datafetcher
 
     test_args = [
-        "market-analysis",
+        "marketecbanalysis",
         "--tickers",
         "TEST",
         "--start",
@@ -138,7 +138,7 @@ def test_cli_requires_tickers(monkeypatch: pytest.MonkeyPatch) -> None:
     """
 
     test_args = [
-        "market-analysis",
+        "marketecbanalysis",
         "--start",
         "2020-01-01",
     ]

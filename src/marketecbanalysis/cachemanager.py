@@ -45,7 +45,7 @@ class CacheManager:
         -----
         Only cache location and schema version are configured per instance.
         Cache freshness and parquet engine behavior are controlled globally
-        via ``market_analysis.config``.
+        via ``marketecbanalysis.config``.
         """
 
         self.cache_dir = cache_dir
@@ -75,7 +75,7 @@ class CacheManager:
 
         Freshness is determined by comparing the most recent date
         in the dataset to the latest business day. The allowed lag uses
-        the global ``CACHE_MAX_AGE`` policy from ``market_analysis.config``.
+        the global ``CACHE_MAX_AGE`` policy from ``marketecbanalysis.config``.
         Use this for market price series; for file-age freshness use
         :meth:`is_cache_file_fresh`.
 
@@ -106,7 +106,7 @@ class CacheManager:
         This is a generic file-age freshness check for cached datasets that do
         not use the price-series business-day freshness policy. The default
         max age follows the global ``CACHE_MAX_AGE`` policy from
-        ``market_analysis.config``. Use :meth:`is_price_data_fresh` for market
+        ``marketecbanalysis.config``. Use :meth:`is_price_data_fresh` for market
         price observations.
 
         Parameters

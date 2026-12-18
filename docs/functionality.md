@@ -1,6 +1,6 @@
 # Functional Overview
 
-The `market-analysis` toolkit is designed to streamline the process of retrieving, caching, and analyzing financial market data. It bridges the gap between raw data providers and actionable financial insights by providing a robust framework for performance metrics and visualization.
+The `marketecbanalysis` toolkit is designed to streamline the process of retrieving, caching, and analyzing financial market data. It bridges the gap between raw data providers and actionable financial insights by providing a robust framework for performance metrics and visualization.
 
 ## Core Workflow
 

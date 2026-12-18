@@ -24,7 +24,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from market_analysis.cachemanager import CacheManager
+from marketecbanalysis.cachemanager import CacheManager
 
 
 @pytest.fixture

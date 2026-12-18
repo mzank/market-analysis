@@ -1,8 +1,8 @@
 """
-Unit tests for the market_analysis.asset module.
+Unit tests for the marketecbanalysis.asset module.
 
 This module contains pytest-based tests for the Asset class defined in
-market_analysis.asset. It covers functionality for:
+marketecbanalysis.asset. It covers functionality for:
 
 - Fetching historical price data, including cache handling, timezone
   normalization, and column selection.
@@ -29,7 +29,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from market_analysis.asset import Asset
+from marketecbanalysis.asset import Asset
 
 # ---------------------------------------------------------------------
 # Fixtures
@@ -110,7 +110,7 @@ class TestFetch:
         mock_ticker.history.return_value = df
 
         monkeypatch.setattr(
-            "market_analysis.asset.yf.Ticker",
+            "marketecbanalysis.asset.yf.Ticker",
             lambda ticker: mock_ticker,
         )
 
@@ -142,7 +142,7 @@ class TestFetch:
         mock_ticker.history.return_value = df
 
         monkeypatch.setattr(
-            "market_analysis.asset.yf.Ticker",
+            "marketecbanalysis.asset.yf.Ticker",
             lambda ticker: mock_ticker,
         )
 
@@ -190,7 +190,7 @@ class TestFetch:
         mock_ticker.history.return_value = mock_hist
 
         monkeypatch.setattr(
-            "market_analysis.asset.yf.Ticker",
+            "marketecbanalysis.asset.yf.Ticker",
             lambda ticker: mock_ticker,
         )
 
@@ -207,7 +207,7 @@ class TestFetch:
         mock_ticker.history.return_value = pd.DataFrame()
 
         monkeypatch.setattr(
-            "market_analysis.asset.yf.Ticker",
+            "marketecbanalysis.asset.yf.Ticker",
             lambda ticker: mock_ticker,
         )
 
@@ -227,7 +227,7 @@ class TestFetch:
         mock_ticker.history.side_effect = RuntimeError("network down")
 
         monkeypatch.setattr(
-            "market_analysis.asset.yf.Ticker",
+            "marketecbanalysis.asset.yf.Ticker",
             lambda ticker: mock_ticker,
         )
 
@@ -251,7 +251,7 @@ class TestFetch:
         mock_ticker.history.return_value = pd.DataFrame()
 
         monkeypatch.setattr(
-            "market_analysis.asset.yf.Ticker",
+            "marketecbanalysis.asset.yf.Ticker",
             lambda ticker: mock_ticker,
         )
 
@@ -269,7 +269,7 @@ class TestFetch:
         mock_ticker.history.return_value = df
 
         monkeypatch.setattr(
-            "market_analysis.asset.yf.Ticker",
+            "marketecbanalysis.asset.yf.Ticker",
             lambda ticker: mock_ticker,
         )
 
@@ -292,7 +292,7 @@ class TestFetch:
         mock_ticker.history.return_value = mock_hist
 
         monkeypatch.setattr(
-            "market_analysis.asset.yf.Ticker",
+            "marketecbanalysis.asset.yf.Ticker",
             lambda ticker: mock_ticker,
         )
 
@@ -512,7 +512,7 @@ class TestPlotStats:
         monkeypatch.setattr("matplotlib.pyplot.show", show_mock)
         monkeypatch.setattr("matplotlib.pyplot.close", Mock())
         monkeypatch.setattr(
-            "market_analysis.asset.safe_filename",
+            "marketecbanalysis.asset.safe_filename",
             lambda x: f"SAFE_{x}",
         )
 

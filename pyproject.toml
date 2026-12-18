@@ -3,7 +3,7 @@ requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "market-analysis"
+name = "marketecbanalysis"
 version = "0.2.0"
 description = "Financial asset and ECB deposit-rate analysis toolkit"
 readme = "README.md"
@@ -42,15 +42,15 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/mzank/market-analysis"
-Repository = "https://github.com/mzank/market-analysis"
-Documentation = "https://mzank.github.io/market-analysis"
-Issues = "https://github.com/mzank/market-analysis/issues"
-Changelog = "https://github.com/mzank/market-analysis/releases"
-License = "https://github.com/mzank/market-analysis/blob/main/LICENSE"
+Homepage = "https://github.com/mzank/marketecbanalysis"
+Repository = "https://github.com/mzank/marketecbanalysis"
+Documentation = "https://mzank.github.io/marketecbanalysis"
+Issues = "https://github.com/mzank/marketecbanalysis/issues"
+Changelog = "https://github.com/mzank/marketecbanalysis/releases"
+License = "https://github.com/mzank/marketecbanalysis/blob/main/LICENSE"
 
 [project.scripts]
-market-analysis = "market_analysis.cli:main"
+marketecbanalysis = "marketecbanalysis.cli:main"
 
 [project.optional-dependencies]
 dev = [
@@ -84,7 +84,7 @@ addopts = "-ra -q"
 package-dir = {"" = "src"}
 
 [tool.setuptools.package-data]
-market_analysis = ["py.typed"]
+marketecbanalysis = ["py.typed"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -96,7 +96,7 @@ target-version = ["py312"]
 [tool.isort]
 profile = "black"
 line_length = 88
-known_first_party = ["market_analysis"]
+known_first_party = ["marketecbanalysis"]
 src_paths = ["src"]
 
 [tool.flake8]
